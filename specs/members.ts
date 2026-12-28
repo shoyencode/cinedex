@@ -4,6 +4,9 @@ import { expect, type Page } from '@playwright/test';
 /** Reusable invitation of mode "dev" (DEV_INVITATION), so each test can enrol its own member. */
 export const invitationLink = '/join#dev-member';
 
+/** Reusable invitation of mode "dev" (DEV_OWNER_INVITATION), for a test that needs the owner. */
+export const ownerInvitationLink = '/join#dev-owner';
+
 /** Gives the browser a virtual device that accepts every sign-in request, and returns how to list its passkeys. */
 async function addVirtualDevice(page: Page) {
   const session = await page.context().newCDPSession(page);
@@ -22,9 +25,9 @@ async function addVirtualDevice(page: Page) {
 }
 
 /** Enrols a new member with a random name, leaves them on their diary and returns the name. */
-export async function join(page: Page) {
+export async function join(page: Page, link = invitationLink) {
   const passkeys = await addVirtualDevice(page);
-  await page.goto(invitationLink);
+  await page.goto(link);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rejoindre cinedex');
   const name = `Member ${randomUUID().slice(0, 8)}`;
   await page.getByLabel('Nom affiché').fill(name);
@@ -32,4 +35,12 @@ export async function join(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
   expect(await passkeys(), 'passkeys created').toHaveLength(1);
   return name;
+}
+
+/** As the signed-in owner, on their diary: creates an invitation link and returns it. */
+export async function createInvitation(owner: Page) {
+  await owner.getByRole('button', { name: "Créer un lien d'invitation" }).click();
+  const field = owner.getByLabel("Lien d'invitation");
+  await expect(field).toHaveValue(/\/join#.+/);
+  return field.inputValue();
 }

@@ -1,4 +1,13 @@
-import { entries, lighthouse, logViewing, midnight, submitViewing } from './films';
+import {
+  deleteViewing,
+  entries,
+  fillViewing,
+  lighthouse,
+  logViewing,
+  midnight,
+  openViewing,
+  submitViewing,
+} from './films';
 import { join } from './members';
 import { checkAccessibility, expect, test } from './support';
 
@@ -44,4 +53,40 @@ test('The diary page is accessible', async ({ page }) => {
   await logViewing(page, lighthouse, { date: '2026-03-12', rating: '4.5', review: 'Très beau.' });
   await expect(entries(page).filter({ hasText: lighthouse })).toBeVisible();
   await checkAccessibility(page);
+});
+
+test('A rating that is not a whole half star, such as 3.7, is refused', async ({ page }) => {
+  await join(page);
+  await submitViewing(page, lighthouse, { date: '2026-03-12', rating: '3.7' });
+  await expect(page.getByRole('alert')).toContainText('Choisissez une note');
+
+  await page.goto('/diary');
+  await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
+});
+
+test('A member changes the date, rating and review of a viewing', async ({ page }) => {
+  await join(page);
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '2', review: 'Première impression.' });
+  await openViewing(page, lighthouse);
+  await fillViewing(page, { date: '2026-04-02', rating: '4.5', review: 'Bien mieux au second regard.' });
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+
+  await page.reload();
+  await expect(entries(page)).toHaveCount(1);
+  await expect(entries(page)).toContainText(/2 avril 2026|02\/04\/2026/);
+  await expect(entries(page)).toContainText('4,5');
+  await expect(entries(page)).toContainText('Bien mieux au second regard.');
+  await expect(entries(page)).not.toContainText('Première impression.');
+});
+
+test('A member deletes a viewing from the diary', async ({ page }) => {
+  await join(page);
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '3' });
+  await logViewing(page, midnight, { date: '2026-03-14', rating: '4' });
+  await deleteViewing(page, lighthouse);
+  await expect(entries(page)).toContainText([midnight]);
+
+  await page.reload();
+  await expect(entries(page)).toContainText([midnight]);
 });

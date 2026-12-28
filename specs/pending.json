@@ -7,5 +7,15 @@
   "The diary lists the films of a member from the latest viewing to the oldest",
   "The diary page is accessible",
   "A member sees another member's profile, ratings and reviews",
-  "A visitor who is not signed in is refused the profiles, ratings and reviews of members"
+  "A visitor who is not signed in is refused the profiles, ratings and reviews of members",
+  "A rating that is not a whole half star, such as 3.7, is refused",
+  "A member changes the date, rating and review of a viewing",
+  "A member deletes a viewing from the diary",
+  "A profile with no film says so",
+  "The search, the member list and a profile say when they are loading",
+  "A search, a list of members or a profile that fails says so and what to do",
+  "A search result shows the title, the year and the poster of the film",
+  "The search text is never sent in an address",
+  "The \"À propos\" page credits TMDB and links to the source code",
+  "A member cannot change or delete another member's diary entry, rating or review"
 ]
