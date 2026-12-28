@@ -104,11 +104,19 @@ export async function register(env: AuthEnv, body: Record<string, unknown>, now:
   const challenge = await answeredChallenge(env.DB, response, now);
   const passkey = await verifyPasskey(env, response, challenge);
   const member: Member = { id: await memberId(challenge), name, role: grant.role };
-  if (grant.kind === 'dev') await createMember(env.DB, member, passkey, now);
+  await save(env.DB, grant, member, passkey, now).catch((error) => {
+    // Someone took the name since it was checked.
+    if (String(error).includes('members.display_name')) throw new Refused(409, 'name-taken');
+    throw error;
+  });
+  return member;
+}
+
+async function save(db: D1Database, grant: Grant, member: Member, passkey: Passkey, now: number) {
+  if (grant.kind === 'dev') await createMember(db, member, passkey, now);
   else if (grant.kind === 'code') {
-    if (!(await createOwner(env.DB, member, passkey, grant.hash, now))) throw new Refused(409, 'setup-done');
-  } else if (!(await joinWithInvitation(env.DB, member, passkey, grant.hash, now))) {
+    if (!(await createOwner(db, member, passkey, grant.hash, now))) throw new Refused(409, 'setup-done');
+  } else if (!(await joinWithInvitation(db, member, passkey, grant.hash, now))) {
     throw new Refused(410, 'invitation');
   }
-  return member;
 }

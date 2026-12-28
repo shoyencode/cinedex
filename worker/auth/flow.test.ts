@@ -1,0 +1,114 @@
+import { isoBase64URL, isoCBOR } from '@simplewebauthn/server/helpers';
+import { expect, test } from 'vitest';
+import { respond } from '../api';
+import { testDatabase } from '../test-db';
+import type { AuthEnv } from './env';
+
+const origin = 'https://example.test';
+const code = 'a-long-invented-owner-code';
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+const base64 = isoBase64URL.fromBuffer;
+const sha256 = async (data: Uint8Array<ArrayBuffer>) => new Uint8Array(await crypto.subtle.digest('SHA-256', data));
+const join = (...parts: ArrayLike<number>[]) => new Uint8Array(parts.flatMap((part) => Array.from(part)));
+
+/** A passkey in software: what a phone would answer to our challenges. */
+async function device() {
+  const keys = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+  ])) as CryptoKeyPair;
+  const point = new Uint8Array((await crypto.subtle.exportKey('raw', keys.publicKey)) as ArrayBuffer);
+  const id = crypto.getRandomValues(new Uint8Array(16));
+  const clientData = (type: string, challenge: string) => bytes(JSON.stringify({ type, challenge, origin }));
+  // Flags: the person is present (1) and verified (4); 64 says a new key follows. The counter stays at 0.
+  const authData = async (flags: number, ...more: ArrayLike<number>[]) =>
+    join(await sha256(bytes('example.test')), [flags, 0, 0, 0, 0], ...more);
+  const answer = (response: object) => ({
+    id: base64(id),
+    rawId: base64(id),
+    type: 'public-key',
+    clientExtensionResults: {},
+    response,
+  });
+
+  return {
+    async create(challenge: string) {
+      const key = isoCBOR.encode(
+        new Map<number, number | Uint8Array>([
+          [1, 2],
+          [3, -7],
+          [-1, 1],
+          [-2, point.slice(1, 33)],
+          [-3, point.slice(33)],
+        ]),
+      );
+      const data = await authData(69, new Uint8Array(16), [0, id.length], id, key);
+      const attestation = isoCBOR.encode(
+        new Map<string, string | Uint8Array | Map<string, string>>([
+          ['fmt', 'none'],
+          ['attStmt', new Map()],
+          ['authData', data],
+        ]),
+      );
+      return answer({
+        clientDataJSON: base64(clientData('webauthn.create', challenge)),
+        attestationObject: base64(attestation),
+      });
+    },
+    async get(challenge: string) {
+      const client = clientData('webauthn.get', challenge);
+      const data = await authData(5);
+      const signed = join(data, await sha256(client));
+      const raw = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.privateKey, signed));
+      // WebCrypto gives the two numbers side by side; passkeys send them as a DER sequence.
+      const integer = (value: Uint8Array) => {
+        let start = 0;
+        while (value[start] === 0) start++;
+        const digits = value.slice(start);
+        const sized = (digits[0] ?? 0) > 127 ? join([0], digits) : digits;
+        return join([2, sized.length], sized);
+      };
+      const pair = join(integer(raw.slice(0, 32)), integer(raw.slice(32)));
+      return answer({
+        clientDataJSON: base64(client),
+        authenticatorData: base64(data),
+        signature: base64(join([48, pair.length], pair)),
+      });
+    },
+  };
+}
+
+test('the owner sets up, invites a friend once, signs out and signs in again', async () => {
+  const { d1 } = testDatabase();
+  const env: AuthEnv = { DB: d1, RP_ID: 'example.test', ORIGINS: origin, OWNER_CODE: code };
+  async function call(path: string, body?: object, cookie = '') {
+    const init = body ? { method: 'POST', body: JSON.stringify(body) } : {};
+    const response = await respond(new Request(`${origin}${path}`, { ...init, headers: { origin, cookie } }), env);
+    const data = (await response.json()) as { challenge: string; token: string; name: string; error?: string };
+    return { status: response.status, data, cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '' };
+  }
+  async function register(account: object) {
+    const passkey = await device();
+    const { data } = await call('/api/auth/register/options', account);
+    const response = await passkey.create(data.challenge);
+    return { passkey, ...(await call('/api/auth/register', { ...account, response })) };
+  }
+
+  const owner = await register({ code, name: 'Owner' });
+  expect((await call('/api/me', undefined, owner.cookie)).data).toMatchObject({ name: 'Owner', role: 'owner' });
+  expect((await call('/api/auth/register/options', { code, name: 'Again' })).data.error).toBe('setup-done');
+
+  const invitation = (await call('/api/auth/invitations', {}, owner.cookie)).data.token;
+  const friend = await register({ invitation, name: 'Friend' });
+  expect((await call('/api/me', undefined, friend.cookie)).data).toMatchObject({ name: 'Friend', role: 'member' });
+  expect((await call('/api/auth/invitation', { invitation })).status).toBe(410);
+
+  await call('/api/auth/sign-out', {}, friend.cookie);
+  expect((await call('/api/me', undefined, friend.cookie)).status).toBe(401);
+  const { challenge } = (await call('/api/auth/sign-in/options', {})).data;
+  const response = await friend.passkey.get(challenge);
+  const back = await call('/api/auth/sign-in', { response });
+  expect((await call('/api/me', undefined, back.cookie)).data).toMatchObject({ name: 'Friend' });
+  // The same answer cannot be sent a second time.
+  expect((await call('/api/auth/sign-in', { response })).status).toBe(400);
+});
