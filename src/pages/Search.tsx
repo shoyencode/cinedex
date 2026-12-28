@@ -34,7 +34,7 @@ export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
           </button>
         </form>
       </search>
-      {busy && <p role="status">Recherche en cours…</p>}
+      {busy && <p role="status">Chargement des résultats…</p>}
       {error && <p role="alert">{error}</p>}
       {!films && !busy && !error && <p>Tapez le titre d'un film, en français ou dans sa langue d'origine.</p>}
       {films?.length === 0 && <p role="status">Aucun film trouvé. Essayez un autre titre.</p>}
