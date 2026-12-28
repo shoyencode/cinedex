@@ -88,10 +88,12 @@ async function heldBack(page: Page, action: () => Promise<void>) {
 
 /** Sends a request again, with the session of whoever owns `session`. */
 function send(session: APIRequestContext, request: Request, origin: string) {
+  // Without the author's cookie: the session that sends brings its own.
+  const headers = Object.entries(request.headers()).filter(([name]) => name !== 'cookie');
   return session.fetch(request.url(), {
     method: request.method(),
     data: request.postData() ?? undefined,
-    headers: { ...request.headers(), origin },
+    headers: { ...Object.fromEntries(headers), origin },
   });
 }
 
