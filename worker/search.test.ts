@@ -1,0 +1,61 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import type { Env } from './env';
+import { searchFilms } from './search';
+
+const token = 'invented-token';
+const env = { TMDB_API_READ_TOKEN: token } as Env;
+const refusal = (status: number, code: string) => ({ status, code });
+
+afterEach(() => vi.restoreAllMocks());
+
+function tmdbAnswers(answer: () => Response) {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answer());
+}
+
+test('asks TMDB in French with the token in a header, and keeps only what is shown', async () => {
+  const film = { id: 7, title: 'Invented', release_date: '2001-02-03', poster_path: '/a.jpg', overview: 'Long' };
+  const fetch = tmdbAnswers(() => Response.json({ results: [film] }));
+  expect(await searchFilms(env, { query: ' inv ' })).toEqual([
+    { id: 7, title: 'Invented', year: 2001, poster: 'https://image.tmdb.org/t/p/w342/a.jpg' },
+  ]);
+  const [address, init] = fetch.mock.calls[0] ?? [];
+  expect(String(address)).toBe(
+    'https://api.themoviedb.org/3/search/movie?query=inv&include_adult=false&language=fr-FR',
+  );
+  expect(init?.headers).toMatchObject({ authorization: `Bearer ${token}` });
+});
+
+test.each([
+  [429, 429, 'tmdb-busy'],
+  [401, 502, 'tmdb-key'],
+  [500, 502, 'tmdb'],
+])('turns a %i of TMDB into a refusal without the token', async (tmdb, status, code) => {
+  const fetch = tmdbAnswers(() => new Response('', { status: tmdb }));
+  await expect(searchFilms(env, { query: 'a' })).rejects.toMatchObject(refusal(status, code));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(token);
+});
+
+test('drops the error of a failed call, which could quote the headers', async () => {
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error(`bad header ${token}`));
+  await expect(searchFilms(env, { query: 'a' })).rejects.toMatchObject(refusal(502, 'tmdb'));
+});
+
+test('says it is not configured without a token and without invented films', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  await expect(searchFilms({} as Env, { query: 'a' })).rejects.toMatchObject(refusal(503, 'tmdb-not-configured'));
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('serves invented films without calling TMDB, ignoring accents', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch');
+  const films = await searchFilms({ TMDB_FIXTURES: '1' } as Env, { query: 'minuit a' });
+  expect(films.map((film) => film.title)).toEqual(['Minuit à Valbrume']);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('refuses an empty or too long search', async () => {
+  for (const query of ['  ', 'a'.repeat(101), 3])
+    await expect(searchFilms(env, { query })).rejects.toMatchObject(refusal(400, 'query'));
+});

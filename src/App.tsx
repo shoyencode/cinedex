@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, get, type Member } from './api';
+import { Header } from './Header';
 import { navigate, screenKey, watchAddress } from './navigate';
+import { About } from './pages/About';
 import { Diary } from './pages/Diary';
 import { Register } from './pages/Register';
+import { Search } from './pages/Search';
 import { SignIn } from './pages/SignIn';
 
 /** undefined: not known yet; null: a visitor. */
@@ -39,11 +42,12 @@ export function App() {
   }, []);
 
   const registering = path === '/join' || path === '/setup';
-  // Every other address is the diary of a member, or the sign-in page of a visitor.
+  // Every unknown address is the diary of a member, or the sign-in page of a visitor.
+  const known = ['/diary', '/search', '/about'].includes(path);
   useEffect(() => {
     if (member === null && !registering && path !== '/') navigate('/');
-    if (member && !registering && path !== '/diary') navigate('/diary');
-  }, [member, registering, path]);
+    if (member && !registering && !known) navigate('/diary');
+  }, [member, registering, path, known]);
 
   function screen() {
     if (failed) {
@@ -74,7 +78,14 @@ export function App() {
         </>
       );
     }
-    return <Diary member={member} onSignedOut={signedOut} onSessionChanged={load} />;
+    return (
+      <>
+        <Header member={member} path={path} onSignedOut={signedOut} />
+        {path === '/search' && <Search onSessionChanged={load} />}
+        {path === '/about' && <About />}
+        {path === '/diary' && <Diary member={member} onSignedOut={signedOut} onSessionChanged={load} />}
+      </>
+    );
   }
 
   return <main>{screen()}</main>;
