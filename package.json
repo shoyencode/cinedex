@@ -17,6 +17,8 @@
     "specs": "playwright test"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

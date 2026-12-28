@@ -1,18 +1,15 @@
 :root {
-  --background: #ffffff;
-  --text: #1f2937;
-  --accent: #1d4ed8;
-  color-scheme: light dark;
+  --background: #111827;
+  --surface: #1f2937;
+  --text: #f3f4f6;
+  --accent: #93c5fd;
+  --border: #6b7280;
+  --space: 1rem;
+  --radius: 0.5rem;
+  --target: 2.75rem;
+  color-scheme: dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #111827;
-    --text: #f3f4f6;
-    --accent: #93c5fd;
-  }
 }
 
 body {
@@ -25,6 +22,69 @@ main {
   max-width: 60rem;
   margin: 0 auto;
   padding: 1.5rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+}
+
+a {
+  color: var(--accent);
+}
+
+label,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) / 2);
+}
+
+.stack {
+  gap: var(--space);
+  max-width: 24rem;
+  margin-top: var(--space);
+}
+
+input,
+button {
+  min-height: var(--target);
+  padding: 0 var(--space);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+input {
+  background: var(--surface);
+  color: var(--text);
+}
+
+button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--background);
+  cursor: pointer;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.notice {
+  margin-bottom: var(--space);
+  padding: 0 var(--space);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 :focus-visible {
