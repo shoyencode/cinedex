@@ -54,7 +54,13 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
   if (!handler) return Response.json({ error: 'Unknown address' }, { status: 404 });
   // The session is checked before anything of the request is read.
   const { member, headers } = await requireMember(env.DB, request, now);
-  return Response.json(await handler(member), { headers });
+  try {
+    return Response.json(await handler(member), { headers });
+  } catch (error) {
+    // A refusal still carries the renewed cookie, or the browser would forget the session early.
+    if (error instanceof Refused) return Response.json({ error: error.code }, { status: error.status, headers });
+    throw error;
+  }
 }
 
 /** Entry point of the API. Everything under /api/ comes here; the rest is served as static files. */
