@@ -23,8 +23,15 @@ export function entries(page: Page) {
 
 type Viewing = { date: string; rating: string; review?: string };
 
+/** Fills the form of a viewing, new or being changed. */
+export async function fillViewing(page: Page, { date, rating, review }: Viewing) {
+  await page.getByLabel('Date de visionnage').fill(date);
+  await page.getByLabel(/^Note/).fill(rating);
+  if (review) await page.getByLabel('Critique').fill(review);
+}
+
 /** Searches for a film, fills the form that adds it to the diary, and saves. */
-export async function submitViewing(page: Page, title: string, { date, rating, review }: Viewing) {
+export async function submitViewing(page: Page, title: string, viewing: Viewing) {
   await search(page, title);
   await results(page)
     .filter({ hasText: title })
@@ -36,9 +43,7 @@ export async function submitViewing(page: Page, title: string, { date, rating, r
     )
     .click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
-  await page.getByLabel('Date de visionnage').fill(date);
-  await page.getByLabel(/^Note/).fill(rating);
-  if (review) await page.getByLabel('Critique').fill(review);
+  await fillViewing(page, viewing);
   await page.getByRole('button', { name: 'Enregistrer' }).click();
 }
 
@@ -46,4 +51,23 @@ export async function submitViewing(page: Page, title: string, { date, rating, r
 export async function logViewing(page: Page, title: string, viewing: Viewing) {
   await submitViewing(page, title, viewing);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+}
+
+/** From the diary: opens the form that changes the viewing of a film. */
+export async function openViewing(page: Page, title: string) {
+  const entry = entries(page).filter({ hasText: title });
+  await entry
+    .getByRole('button', { name: /Modifier/ })
+    .or(entry.getByRole('link', { name: /Modifier/ }))
+    .click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
+}
+
+/** From the diary: deletes the viewing of a film. A confirmation by the browser is accepted, but not required. */
+export async function deleteViewing(page: Page, title: string) {
+  page.once('dialog', (dialog) => dialog.accept());
+  await entries(page)
+    .filter({ hasText: title })
+    .getByRole('button', { name: /Supprimer/ })
+    .click();
 }

@@ -1,5 +1,5 @@
-import type { Browser, Page, Response } from '@playwright/test';
-import { entries, lighthouse, logViewing } from './films';
+import type { APIRequestContext, Browser, Page, Request, Response } from '@playwright/test';
+import { deleteViewing, entries, fillViewing, lighthouse, logViewing, openViewing } from './films';
 import { join } from './members';
 import { checkAccessibility, expect, test } from './support';
 
@@ -70,4 +70,68 @@ test('A visitor who is not signed in is refused the profiles, ratings and review
   await page.goto(profile);
   await expect(page.getByRole('heading', { level: 2, name: 'Se connecter' })).toBeVisible();
   await expect(page.getByText(other.review)).toHaveCount(0);
+});
+
+/** Does something in the interface, but keeps the requests that would write from reaching the server. */
+async function heldBack(page: Page, action: () => Promise<void>) {
+  const writes: Request[] = [];
+  await page.route('**/api/**', (route) => {
+    if (route.request().method() === 'GET') return route.continue();
+    writes.push(route.request());
+    return route.abort();
+  });
+  await action();
+  await expect.poll(() => writes.length, 'requests that would write').toBeGreaterThan(0);
+  await page.unroute('**/api/**');
+  return writes;
+}
+
+/** Sends a request again, with the session of whoever owns `session`. */
+function send(session: APIRequestContext, request: Request, origin: string) {
+  return session.fetch(request.url(), {
+    method: request.method(),
+    data: request.postData() ?? undefined,
+    headers: { ...request.headers(), origin },
+  });
+}
+
+test("A member cannot change or delete another member's diary entry, rating or review", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const name = await join(page);
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '3.5', review: 'My own words.' });
+  const intruder = await (await browser.newContext()).newPage();
+  await join(intruder);
+  await openProfile(intruder, name);
+  const seen = entries(intruder).filter({ hasText: 'My own words.' });
+  await expect(seen).toBeVisible();
+  await expect(seen.getByRole('button', { name: /Modifier|Supprimer/ })).toHaveCount(0);
+  await expect(seen.getByRole('link', { name: /Modifier|Supprimer/ })).toHaveCount(0);
+
+  // The requests by which the author would change then delete the viewing.
+  await openViewing(page, lighthouse);
+  await fillViewing(page, { date: '2026-03-13', rating: '1', review: 'Changed words.' });
+  const changes = await heldBack(page, () => page.getByRole('button', { name: 'Enregistrer' }).click());
+  await page.goto('/diary');
+  const deletions = await heldBack(page, () => deleteViewing(page, lighthouse));
+
+  expect((await intruder.request.get('/api/me')).status(), 'the other member is signed in').toBe(200);
+  for (const request of [...changes, ...deletions]) {
+    const refused = await send(intruder.request, request, baseURL ?? '');
+    expect([403, 404], `status of ${request.method()} ${request.url()}`).toContain(refused.status());
+  }
+  await page.goto('/diary');
+  await expect(entries(page)).toContainText(['My own words.']);
+  await expect(entries(page)).toContainText('3,5');
+
+  // Sent by their author, the same requests work: the refusal was about who asked.
+  for (const request of changes) expect((await send(page.request, request, baseURL ?? '')).ok()).toBe(true);
+  await page.reload();
+  await expect(entries(page)).toContainText(['Changed words.']);
+  for (const request of deletions) expect((await send(page.request, request, baseURL ?? '')).ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
+  await intruder.context().close();
 });
