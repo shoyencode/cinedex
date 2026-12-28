@@ -2,5 +2,6 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- 2026-12-28: every member sees the ratings and reviews of the other members, and nobody else does: the owner's answer, as profiles are visible between members. To go back, change issue #3 and the tests of `specs/profiles.spec.ts`.
 - 2026-12-28: the diary lists the latest viewing first, as a diary is read. To go back, change the order and its acceptance test.
 - Start: React and Vite for the interface, Cloudflare Workers for the API and the hosting, all free. To change host, only `cloudflare.config.ts`, `worker/index.ts` and `worker/data/` need rewriting.
