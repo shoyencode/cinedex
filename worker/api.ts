@@ -5,6 +5,7 @@ import type { Member } from './data/accounts';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
 import { filmPage, refreshOldest } from './films';
+import { members, profile } from './members';
 import { searchFilms } from './search';
 
 type Handler = (member: Member) => unknown;
@@ -18,6 +19,10 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
       return (member) => member;
     case 'GET diary':
       return async (member) => ({ entries: await diaryOf(env, member.id, now) });
+    case 'GET members':
+      return () => members(env);
+    case 'GET members :id':
+      return () => profile(env, id, now);
     case 'GET films :id':
       return async () => ({ film: await filmPage(env, Number(id), now) });
     case 'GET entries :id':

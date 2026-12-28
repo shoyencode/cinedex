@@ -4,7 +4,7 @@ To update before adding any data or access.
 
 | Data | Why | Where | Who can see it | Kept for how long |
 |---|---|---|---|---|
-| Display name, role, date of creation | Know who is who | D1 `members` | Members and the owner of the Cloudflare account | Until the account is deleted (#7) |
+| Display name, role, date of creation | Know who is who | D1 `members` | Signed-in members (name, diary, ratings and reviews) and the owner of the Cloudflare account | Until the account is deleted (#7) |
 | Passkey: public key, identifier, counter, transports, date | Sign in without a password | D1 `passkeys` | The application only | Until the account is deleted |
 | Session: hash of the token, expiry | Stay signed in | D1 `sessions`, cookie `__Host-session` in the browser | The application only | 90 days after the last use (then deleted at the next sign-in), or until sign-out |
 | Challenge: hash, expiry | Make each passkey answer work once | D1 `challenges` | The application only | Usable 5 minutes, deleted when answered or at the next sign-in attempt after that |

@@ -49,6 +49,7 @@ const sentences: Record<string, string> = {
   review: 'Votre critique dépasse 5000 caractères. Raccourcissez-la.',
   'film-unknown': "Ce film n'existe pas. Revenez à la recherche.",
   'entry-unknown': "Ce visionnage n'existe plus. Revenez à votre journal.",
+  'member-unknown': "Ce membre n'existe pas.",
   passkey: "La clé d'accès n'a pas été acceptée. Réessayez.",
 };
 

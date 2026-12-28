@@ -181,6 +181,12 @@ button:disabled {
   margin-top: calc(var(--space) / 2);
 }
 
+.members a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
 .film {
   width: var(--poster);
 }
