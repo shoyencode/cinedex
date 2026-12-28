@@ -1,12 +1,5 @@
 [
   "A member sees another member's profile, ratings and reviews",
   "A visitor who is not signed in is refused the profiles, ratings and reviews of members",
-<<<<<<< HEAD
-  "The \"À propos\" page credits TMDB and links to the source code",
-=======
-  "A rating that is not a whole half star, such as 3.7, is refused",
-  "A member changes the date, rating and review of a viewing",
-  "A member deletes a viewing from the diary",
->>>>>>> claude/film-search
   "A member cannot change or delete another member's diary entry, rating or review"
 ]
