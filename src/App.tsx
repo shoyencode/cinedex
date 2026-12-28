@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, get, type Member } from './api';
-import { navigate } from './navigate';
+import { navigate, screenKey, watchAddress } from './navigate';
 import { Diary } from './pages/Diary';
 import { Register } from './pages/Register';
 import { SignIn } from './pages/SignIn';
@@ -9,15 +9,12 @@ import { SignIn } from './pages/SignIn';
 type Session = Member | null | undefined;
 
 export function App() {
-  const [path, setPath] = useState(location.pathname);
+  const [address, setAddress] = useState({ pathname: location.pathname, hash: location.hash });
+  const path = address.pathname;
   const [member, setMember] = useState<Session>(undefined);
   const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    const show = () => setPath(location.pathname);
-    addEventListener('popstate', show);
-    return () => removeEventListener('popstate', show);
-  }, []);
+  useEffect(() => watchAddress(window, () => setAddress({ pathname: location.pathname, hash: location.hash })), []);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -63,7 +60,7 @@ export function App() {
     if (member === undefined) return <p role="status">Chargement…</p>;
     if (!member) {
       return registering ? (
-        <Register setup={path === '/setup'} onSignedIn={signedIn} />
+        <Register key={screenKey(address)} setup={path === '/setup'} onSignedIn={signedIn} />
       ) : (
         <SignIn onSignedIn={signedIn} />
       );
@@ -77,7 +74,7 @@ export function App() {
         </>
       );
     }
-    return <Diary member={member} onSignedOut={signedOut} />;
+    return <Diary member={member} onSignedOut={signedOut} onSessionChanged={load} />;
   }
 
   return <main>{screen()}</main>;

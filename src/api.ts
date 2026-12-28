@@ -28,12 +28,18 @@ export function post<T = unknown>(path: string, body: unknown = {}) {
 const sentences: Record<string, string> = {
   invitation: "Ce lien n'est plus valable. Demandez une nouvelle invitation.",
   name: 'Choisissez un nom de 1 à 40 caractères.',
+  'name-characters': 'Ce nom contient un caractère non accepté, par exemple un emoji composé. Retirez-le et réessayez.',
   'name-taken': 'Ce nom est déjà pris. Choisissez-en un autre.',
   code: "Ce code n'est pas le bon. Vérifiez-le et réessayez.",
   'setup-done': 'Le compte propriétaire existe déjà. Connectez-vous avec votre clé d’accès.',
   'not-configured': "L'installation n'est pas configurée : le code propriétaire manque ou fait moins de 20 caractères.",
   passkey: "La clé d'accès n'a pas été acceptée. Réessayez.",
 };
+
+/** Signed out, or signed in as someone else, in another tab: trying again cannot work, show what is true now. */
+export function sessionIsStale(error: unknown) {
+  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+}
 
 /** What to tell the person after a failed request. */
 export function sentence(error: unknown) {

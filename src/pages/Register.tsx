@@ -30,6 +30,8 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
     event.preventDefault();
     setBusy(true);
     setError('');
+    // Or the notice of an earlier attempt would stay beside the answer to this one.
+    setPasskeyFailed(false);
     try {
       const account = setup ? { code, name } : { invitation, name };
       const optionsJSON = await post<PublicKeyCredentialCreationOptionsJSON>('/api/auth/register/options', account);

@@ -94,6 +94,12 @@ test('the owner sets up, invites a friend once, signs out and signs in again', a
     return { passkey, ...(await call('/api/auth/register', { ...account, response })) };
   }
 
+  // A compound emoji holds an invisible character: the answer says so, not that the name is too long.
+  const emoji = await call('/api/auth/register/options', { code, name: 'Léa \u{1F3F3}\u{200D}\u{1F308}' });
+  expect(emoji.data.error).toBe('name-characters');
+  const long = await call('/api/auth/register/options', { code, name: 'a'.repeat(41) });
+  expect(long.data.error).toBe('name');
+
   const owner = await register({ code, name: 'Owner' });
   expect((await call('/api/me', undefined, owner.cookie)).data).toMatchObject({ name: 'Owner', role: 'owner' });
   expect((await call('/api/auth/register/options', { code, name: 'Again' })).data.error).toBe('setup-done');

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, get, type Member, post, sentence } from '../api';
+import { ApiError, get, type Member, post, sentence, sessionIsStale } from '../api';
 import { CopyLink } from '../CopyLink';
 
-export function Diary({ member, onSignedOut }: { member: Member; onSignedOut: () => void }) {
+type Props = { member: Member; onSignedOut: () => void; onSessionChanged: () => void };
+
+export function Diary({ member, onSignedOut, onSessionChanged }: Props) {
   const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
@@ -21,7 +23,8 @@ export function Diary({ member, onSignedOut }: { member: Member; onSignedOut: ()
     try {
       await action();
     } catch (failure) {
-      setError(sentence(failure));
+      if (sessionIsStale(failure)) onSessionChanged();
+      else setError(sentence(failure));
     }
   }
 

@@ -54,7 +54,8 @@ async function ownerGrant(env: AuthEnv, code: string): Promise<Grant> {
 async function checkName(db: D1Database, value: unknown) {
   const name = typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/g, ' ') : '';
   // No control or invisible characters, which would let one member pass for another.
-  if (!name || name.length > 40 || /\p{C}/u.test(name)) throw new Refused(400, 'name');
+  if (/\p{C}/u.test(name)) throw new Refused(400, 'name-characters');
+  if (!name || name.length > 40) throw new Refused(400, 'name');
   if (await nameIsTaken(db, name)) throw new Refused(409, 'name-taken');
   return name;
 }
