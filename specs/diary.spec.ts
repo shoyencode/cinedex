@@ -1,0 +1,47 @@
+import { entries, lighthouse, logViewing, midnight, submitViewing } from './films';
+import { join } from './members';
+import { checkAccessibility, expect, test } from './support';
+
+test('A member dates a film, rates it in half stars and writes a review in the diary', async ({ page }) => {
+  await join(page);
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '0.5', review: 'Une lumière trop faible.' });
+  await logViewing(page, midnight, { date: '2026-03-14', rating: '5' });
+
+  const first = entries(page).filter({ hasText: lighthouse });
+  await expect(first).toContainText(/12 mars 2026|12\/03\/2026/);
+  await expect(first).toContainText('0,5');
+  await expect(first).toContainText('Une lumière trop faible.');
+  await expect(entries(page).filter({ hasText: midnight })).toContainText(/5 (\/|sur) 5/);
+});
+
+test('A rating outside 0.5 to 5 is refused with a message that says what to do', async ({ page }) => {
+  await join(page);
+  await submitViewing(page, lighthouse, { date: '2026-03-12', rating: '5.5' });
+  await expect(page.getByRole('alert')).toContainText('Choisissez une note entre 0,5 et 5');
+
+  await page.getByLabel(/^Note/).fill('0');
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('alert')).toContainText('Choisissez une note entre 0,5 et 5');
+
+  await page.goto('/diary');
+  await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
+});
+
+test('The diary lists the films of a member from the latest viewing to the oldest', async ({ page }) => {
+  await join(page);
+  // Added in an order that is neither the expected one nor its reverse.
+  await logViewing(page, lighthouse, { date: '2026-02-10', rating: '3' });
+  await logViewing(page, midnight, { date: '2026-03-10', rating: '4' });
+  await logViewing(page, lighthouse, { date: '2026-01-10', rating: '2' });
+
+  await expect(entries(page)).toContainText([midnight, lighthouse, lighthouse]);
+  await expect(entries(page)).toContainText([/mars|\/03\//, /février|\/02\//, /janvier|\/01\//]);
+});
+
+test('The diary page is accessible', async ({ page }) => {
+  await join(page);
+  await checkAccessibility(page);
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '4.5', review: 'Très beau.' });
+  await expect(entries(page).filter({ hasText: lighthouse })).toBeVisible();
+  await checkAccessibility(page);
+});

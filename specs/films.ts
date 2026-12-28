@@ -1,0 +1,49 @@
+import { expect, type Page } from '@playwright/test';
+
+/** Invented films that mode "dev" serves in place of TMDB (TMDB_FIXTURES=1). */
+export const lighthouse = 'Le Phare de papier';
+export const midnight = 'Minuit à Valbrume';
+
+/** Opens the search page and searches for a title. */
+export async function search(page: Page, title: string) {
+  await page.goto('/search');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rechercher un film');
+  await page.getByLabel('Titre du film').fill(title);
+  await page.getByRole('button', { name: 'Rechercher' }).click();
+}
+
+export function results(page: Page) {
+  return page.getByRole('list', { name: 'Résultats' }).getByRole('listitem');
+}
+
+/** The films of the diary, one item per viewing. */
+export function entries(page: Page) {
+  return page.getByRole('list', { name: 'Films vus' }).getByRole('listitem');
+}
+
+type Viewing = { date: string; rating: string; review?: string };
+
+/** Searches for a film, fills the form that adds it to the diary, and saves. */
+export async function submitViewing(page: Page, title: string, { date, rating, review }: Viewing) {
+  await search(page, title);
+  await results(page)
+    .filter({ hasText: title })
+    .getByRole('button', { name: /Ajouter au journal/ })
+    .or(
+      results(page)
+        .filter({ hasText: title })
+        .getByRole('link', { name: /Ajouter au journal/ }),
+    )
+    .click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
+  await page.getByLabel('Date de visionnage').fill(date);
+  await page.getByLabel(/^Note/).fill(rating);
+  if (review) await page.getByLabel('Critique').fill(review);
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+}
+
+/** Adds a film to the diary and waits for the diary to show. */
+export async function logViewing(page: Page, title: string, viewing: Viewing) {
+  await submitViewing(page, title, viewing);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+}
