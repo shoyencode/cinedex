@@ -33,20 +33,8 @@ export function Diary({ member, onSignedOut, onSessionChanged }: Props) {
       const { token } = await post<{ token: string }>('/api/auth/invitations');
       setLink(`${location.origin}/join#${token}`);
     });
-  const signOut = () =>
-    act(async () => {
-      await post('/api/auth/sign-out');
-      onSignedOut();
-    });
-
   return (
     <>
-      <header>
-        <p>{member.name}</p>
-        <button type="button" className="secondary" onClick={signOut}>
-          Se déconnecter
-        </button>
-      </header>
       <h1>Mon journal</h1>
       {state === 'loading' && <p role="status">Chargement de votre journal…</p>}
       {state === 'failed' && (
