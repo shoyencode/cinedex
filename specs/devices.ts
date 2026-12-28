@@ -87,6 +87,8 @@ export async function openDevices(page: Page) {
 
 /** On the devices page: plugs in another device and creates a passkey on it. */
 export async function addDevice(page: Page, devices: Devices) {
+  // Waits for the list: counted while it loads, it would be empty.
+  await expect(passkeyItems(page).first()).toBeVisible();
   const before = await passkeyItems(page).count();
   await devices.plugNew();
   await page.getByRole('button', { name: "Ajouter une clé d'accès" }).click();
@@ -117,16 +119,22 @@ export async function createRecoveryLink(owner: Page, member: string) {
   return field.inputValue();
 }
 
+/** Opens a link as a person who taps it does: a fresh page, even when only what follows "#" differs. */
+async function openLink(page: Page, link: string) {
+  await page.goto('about:blank');
+  await page.goto(link);
+}
+
 /** Uses a recovery link on the device plugged in this tab, and waits until the member is signed in. */
 export async function recover(page: Page, link: string) {
-  await page.goto(link);
+  await openLink(page, link);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Récupérer mon compte');
   await page.getByRole('button', { name: "Créer une nouvelle clé d'accès" }).click();
   await expect(page.getByRole('heading', { level: 1 })).not.toHaveText('Récupérer mon compte');
 }
 
 export async function expectDeadLink(page: Page, link: string) {
-  await page.goto(link);
+  await openLink(page, link);
   await expect(page.getByRole('alert')).toContainText("Ce lien n'est plus valable");
   await expect(page.getByRole('button', { name: "Créer une nouvelle clé d'accès" })).toHaveCount(0);
 }
