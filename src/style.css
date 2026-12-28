@@ -7,6 +7,7 @@
   --space: 1rem;
   --radius: 0.5rem;
   --target: 2.75rem;
+  --poster: 9rem;
   color-scheme: dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
@@ -34,6 +35,25 @@ header {
 
 a {
   color: var(--accent);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space);
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+}
+
+nav a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+nav a[aria-current] {
+  font-weight: 700;
+  text-decoration-thickness: 3px;
 }
 
 label,
@@ -85,6 +105,42 @@ button:disabled {
   padding: 0 var(--space);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+.films {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--poster), 1fr));
+  gap: var(--space);
+  padding: 0;
+  list-style: none;
+}
+
+.films li {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) / 4);
+}
+
+.films h2,
+.films p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.films h2 {
+  font-size: 1rem;
+}
+
+.poster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 :focus-visible {

@@ -1,0 +1,79 @@
+// The only place that talks to TMDB. The token stays here: it is never returned, logged or put in an error.
+import { Refused } from './auth/refused';
+import type { Env } from './env';
+import { fixtures } from './tmdb-fixtures';
+
+/** A film as TMDB describes it, with only what we keep. */
+export type TmdbFilm = {
+  tmdbId: number;
+  title: string;
+  originalTitle: string;
+  releaseDate: string | null;
+  posterPath: string | null;
+  genreIds: number[];
+};
+
+type Answer = {
+  id: number;
+  title: string;
+  original_title?: string;
+  release_date?: string;
+  poster_path?: string | null;
+  genre_ids?: number[];
+  genres?: { id: number }[];
+};
+
+function toFilm(answer: Answer): TmdbFilm {
+  return {
+    tmdbId: answer.id,
+    title: answer.title,
+    originalTitle: answer.original_title ?? answer.title,
+    releaseDate: answer.release_date || null,
+    posterPath: answer.poster_path ?? null,
+    genreIds: answer.genre_ids ?? answer.genres?.map((genre) => genre.id) ?? [],
+  };
+}
+
+async function ask<T>(env: Env, path: string, parameters: Record<string, string>): Promise<T> {
+  const token = env.TMDB_API_READ_TOKEN?.trim();
+  if (!token) throw new Refused(503, 'tmdb-not-configured');
+  const query = new URLSearchParams({ ...parameters, language: 'fr-FR' });
+  let response: Response;
+  try {
+    response = await fetch(`https://api.themoviedb.org/3/${path}?${query}`, {
+      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    // The original error may quote the address or the headers: it is dropped.
+    throw new Refused(502, 'tmdb');
+  }
+  if (response.status === 404) throw new Refused(404, 'film-unknown');
+  if (!response.ok) {
+    console.error(`TMDB answered ${response.status}`);
+    // Too many requests: the member is asked to wait, and nothing is tried again here.
+    if (response.status === 429) throw new Refused(429, 'tmdb-busy');
+    throw new Refused(502, response.status === 401 ? 'tmdb-key' : 'tmdb');
+  }
+  return (await response.json()) as T;
+}
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+export async function searchTmdb(env: Env, title: string): Promise<TmdbFilm[]> {
+  if (env.TMDB_FIXTURES === '1') return fixtures.filter((film) => plain(film.title).includes(plain(title)));
+  const { results } = await ask<{ results: Answer[] }>(env, 'search/movie', { query: title, include_adult: 'false' });
+  return results.map(toFilm);
+}
+
+/** Where the browser loads a poster from. It is never copied or stored here. */
+export function posterAddress(path: string | null) {
+  if (!path) return null;
+  return path.startsWith('data:') ? path : `https://image.tmdb.org/t/p/w342${path}`;
+}
+
+/** A film as the interface shows it. */
+export function shown(film: Pick<TmdbFilm, 'tmdbId' | 'title' | 'releaseDate' | 'posterPath'>) {
+  const year = film.releaseDate ? Number(film.releaseDate.slice(0, 4)) : null;
+  return { id: film.tmdbId, title: film.title, year, poster: posterAddress(film.posterPath) };
+}

@@ -1,28 +1,40 @@
-import type { AuthEnv } from './auth/env';
+import { requireMember } from './auth/access';
 import { Refused } from './auth/refused';
-import { authRoute, checkOrigin } from './auth/routes';
-import { currentSession } from './auth/session';
+import { authRoute, checkOrigin, readBody } from './auth/routes';
+import type { Member } from './data/accounts';
+import type { Env } from './env';
+import { searchFilms } from './search';
 
-async function route(request: Request, env: AuthEnv, now: number): Promise<Response> {
+type Handler = (member: Member) => unknown;
+
+/** What each address gives to a signed-in member, or nothing for an unknown address. */
+function memberRoute(env: Env, request: Request, pathname: string): Handler | undefined {
+  if (request.method === 'GET') {
+    if (pathname === '/api/me') return (member) => member;
+    // The diary stays empty until films can be added (#3).
+    if (pathname === '/api/diary') return () => ({ entries: [] });
+  } else if (request.method === 'POST') {
+    if (pathname === '/api/search') return async () => ({ films: await searchFilms(env, await readBody(request)) });
+  }
+}
+
+async function route(request: Request, env: Env, now: number): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === '/api/health') return Response.json({ ok: true });
   checkOrigin(env, request);
   if (pathname.startsWith('/api/auth/')) {
     const response = await authRoute(env, request, pathname.slice('/api/auth/'.length), now);
     if (response) return response;
-  } else if (request.method === 'GET' && (pathname === '/api/me' || pathname === '/api/diary')) {
-    const session = await currentSession(env.DB, request, now);
-    if (!session) throw new Refused(401, 'signed-out');
-    const headers: Record<string, string> = session.renewed ? { 'set-cookie': session.renewed } : {};
-    // The diary stays empty until films can be added (#3).
-    const data = pathname === '/api/me' ? session.member : { entries: [] };
-    return Response.json(data, { headers });
   }
-  return Response.json({ error: 'Unknown address' }, { status: 404 });
+  const handler = memberRoute(env, request, pathname);
+  if (!handler) return Response.json({ error: 'Unknown address' }, { status: 404 });
+  // The session is checked before anything of the request is read.
+  const { member, headers } = await requireMember(env.DB, request, now);
+  return Response.json(await handler(member), { headers });
 }
 
 /** Entry point of the API. Everything under /api/ comes here; the rest is served as static files. */
-export async function respond(request: Request, env: AuthEnv, now = Date.now()): Promise<Response> {
+export async function respond(request: Request, env: Env, now = Date.now()): Promise<Response> {
   let response: Response;
   try {
     response = await route(request, env, now);

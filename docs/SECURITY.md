@@ -11,11 +11,15 @@ To update before adding any data or access.
 | Invitation: hash of the token, who made it, who used it, expiry | A link serves one person, once | D1 `invitations` | The application only | Until the account of its maker or user is deleted |
 | Hash of a used `OWNER_CODE` | The code never works twice | D1 `invitations` | The application only | Forever; linked to no person |
 
+
+Film search stores nothing. The text of a search goes by POST to our server, which sends it to TMDB without saying who asks. Posters are loaded by the browser from `image.tmdb.org`, so TMDB sees the IP address of the member. The token `TMDB_API_READ_TOKEN` is a secret of the Cloudflare dashboard: it stays on the server, and never appears in a log or an error.
+
 - Every input is checked in `worker/`, even if the interface already checks it.
 - Personal data never appears in a log or an error message.
 - No email, real name, birth date, IP address or analytics is stored. Workers logs are on without invocation logs, which would keep IP addresses.
 - Cloudflare's restore of D1 keeps deleted data for 7 days.
 - Sign-in uses passkeys only. Accounts are created by invitation: a single-use link `/join#<token>` valid 7 days, made by the owner. The token sits after `#`, so it is never sent in an address.
 - The first account is the owner's: `OWNER_CODE`, a secret of the Cloudflare dashboard of 20 characters or more, typed once on `/setup`. Without it, `/setup` refuses every code.
+- Films, searches and every screen of a member need a session.
 - Writes are refused unless the `Origin` header is the address of the application.
 - The reusable links `/join#dev-member` and `/join#dev-owner` exist in mode `dev` only.

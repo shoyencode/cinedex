@@ -1,0 +1,54 @@
+import { type FormEvent, useState } from 'react';
+import { type Film, post, sentence, sessionIsStale } from '../api';
+import { Poster } from '../Poster';
+
+type State = { films?: Film[]; busy?: boolean; error?: string };
+
+export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
+  const [query, setQuery] = useState('');
+  const [{ films, busy, error }, setState] = useState<State>({});
+
+  async function search(event: FormEvent) {
+    event.preventDefault();
+    setState({ busy: true });
+    try {
+      // By POST: the text is never part of an address.
+      setState(await post<{ films: Film[] }>('/api/search', { query }));
+    } catch (failure) {
+      if (sessionIsStale(failure)) onSessionChanged();
+      else setState({ error: sentence(failure) });
+    }
+  }
+
+  return (
+    <>
+      <h1>Rechercher un film</h1>
+      <search>
+        <form className="stack" onSubmit={search}>
+          <label>
+            Titre du film
+            <input type="search" required maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <button type="submit" disabled={busy}>
+            Rechercher
+          </button>
+        </form>
+      </search>
+      {busy && <p role="status">Recherche en cours…</p>}
+      {error && <p role="alert">{error}</p>}
+      {!films && !busy && !error && <p>Tapez le titre d'un film, en français ou dans sa langue d'origine.</p>}
+      {films?.length === 0 && <p role="status">Aucun film trouvé. Essayez un autre titre.</p>}
+      {!!films?.length && (
+        <ul className="films" aria-label="Résultats">
+          {films.map((film) => (
+            <li key={film.id}>
+              <Poster address={film.poster} />
+              <h2>{film.title}</h2>
+              <p>{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
