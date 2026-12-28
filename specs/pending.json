@@ -1,1 +1,13 @@
-[]
+[
+  "A person with an invitation link joins and reaches their empty diary",
+  "A visitor who opens the diary is sent to sign-in and told how to get an invitation",
+  "The sign-in page is accessible",
+  "The join page is accessible",
+  "A member searches for a film by its title and sees the results",
+  "A search with no result says so and suggests another search",
+  "The search page is accessible",
+  "A member dates a film, rates it in half stars and writes a review in the diary",
+  "A rating outside 0.5 to 5 is refused with a message that says what to do",
+  "The diary lists the films of a member from the latest viewing to the oldest",
+  "The diary page is accessible"
+]
