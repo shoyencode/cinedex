@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { createInvitation, invitationLink, join, ownerInvitationLink } from './members';
-import { checkAccessibility, cutData, expect, test } from './support';
+import { checkAccessibility, cutData, expect, holdData, test } from './support';
 
 /** The home page is the sign-in page of a visitor: it keeps the name of the project as its main heading. */
 async function expectSignInPage(page: Page) {
@@ -128,4 +128,16 @@ test('The empty diary page is accessible', async ({ page }) => {
   await join(page);
   await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
   await checkAccessibility(page);
+});
+
+test('A diary that is loading says so', async ({ page }) => {
+  await join(page);
+  const release = await holdData(page);
+  await page.reload();
+  // The shell of the application has its own loading message, and no heading: wait for the diary itself.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+  await expect(page.getByRole('status').filter({ hasText: /chargement/i })).toBeVisible();
+
+  release();
+  await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
 });
