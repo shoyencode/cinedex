@@ -17,5 +17,20 @@
   "A search result shows the title, the year and the poster of the film",
   "The search text is never sent in an address",
   "The \"À propos\" page credits TMDB and links to the source code",
-  "A member cannot change or delete another member's diary entry, rating or review"
+  "A member cannot change or delete another member's diary entry, rating or review",
+  "A member adds a passkey and sees each passkey with the date it was created",
+  "A member removes a passkey, which can no longer be used to sign in",
+  "A member can never remove their last passkey, even from a page left open",
+  "A member cannot see or remove another member's passkeys",
+  "The devices page is accessible",
+  "The devices page says when it is loading",
+  "A devices page that cannot be loaded says so and can be tried again",
+  "With no other member yet, the devices page of the owner says there is nobody to recover",
+  "A member who lost a phone recovers with a link from the owner, and every open session ends",
+  "After a recovery the member is offered to remove the old passkeys",
+  "A recovery link works only once",
+  "A recovery link is valid 7 days",
+  "Only the owner can create a recovery link",
+  "The recovery page is accessible",
+  "A new owner code gives the owner back their account, once"
 ]
