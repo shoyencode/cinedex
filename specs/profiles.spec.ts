@@ -181,13 +181,18 @@ test('The search, the member list and a profile say when they are loading', asyn
 
 test('A search, a list of members or a profile that fails says so and what to do', async ({ page, browser }) => {
   await join(page);
-  await openProfile(page, await newMember(browser));
+  const name = await newMember(browser);
+  await openProfile(page, name);
   const retry = page.getByRole('alert').filter({ hasText: /réessayez/i });
+  const heading = page.getByRole('heading', { level: 1 });
   await cutData(page);
   await page.reload();
+  // The heading shows the screen stayed: the alert of a diary that failed to load would not do.
+  await expect(heading).not.toHaveText('Mon journal');
   await expect(retry).toBeVisible();
 
   await page.goto('/members');
+  await expect(heading).toHaveText('Membres');
   await expect(retry).toBeVisible();
 
   await search(page, 'phare');
