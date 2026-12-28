@@ -108,3 +108,24 @@ test('A diary that cannot be loaded says so and can be tried again', async ({ pa
   await page.getByRole('button', { name: 'Réessayer' }).click();
   await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
 });
+
+test('A passkey that fails to be created is explained, with the link to copy', async ({ page }) => {
+  // As where the browser has passkeys, but refuses to create one.
+  await page.addInitScript(() => {
+    navigator.credentials.create = () => Promise.reject(new DOMException('refused', 'NotAllowedError'));
+  });
+  await page.goto(invitationLink);
+  await expect(page.getByLabel('Nom affiché')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await page.getByLabel('Nom affiché').fill('Nobody');
+  await page.getByRole('button', { name: 'Créer mon compte' }).click();
+  await expect(page.getByRole('alert')).toContainText('Safari ou Chrome');
+  await expect(page.getByRole('button', { name: 'Copier le lien' })).toBeVisible();
+});
+
+test('The empty diary page is accessible', async ({ page }) => {
+  await join(page);
+  await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
+  await checkAccessibility(page);
+});
