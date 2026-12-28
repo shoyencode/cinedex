@@ -1,14 +1,16 @@
 -- Films and the diary. Ratings are whole half-stars (1 to 10). Times are in milliseconds since 1970.
+-- What comes from TMDB can be empty: it is cleared before it gets 6 months old, and the row stays for the diary.
 -- `films` and `diary_entries` are parent tables: never rebuild them (see docs/LEARNINGS.md).
 CREATE TABLE films (
   tmdb_id INTEGER PRIMARY KEY,
-  title TEXT NOT NULL,
-  original_title TEXT NOT NULL,
+  title TEXT,
+  original_title TEXT,
   release_date TEXT,
   poster_path TEXT,
-  genre_ids TEXT NOT NULL,
+  genre_ids TEXT,
   fetched_at INTEGER NOT NULL
 );
+CREATE INDEX films_fetched ON films (fetched_at);
 
 -- watched_on may be empty for an imported viewing; the add form requires it. import_key makes an import harmless.
 CREATE TABLE diary_entries (

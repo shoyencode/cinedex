@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
-import { filmLife, refreshOldest } from './films';
+import { filmLife, filmLimit, keepFilms, refreshOldest } from './films';
 import { testDatabase } from './test-db';
 
 const now = Date.parse('2026-06-01T12:00:00Z');
@@ -72,7 +72,31 @@ test('goes on refreshing when TMDB has removed a film', async () => {
   db.d1.prepare('UPDATE films SET title = ?, fetched_at = 1 WHERE tmdb_id = ?').bind('Old title', filmId).run();
   await refreshOldest(env, now + filmLife);
   expect(db.rows('SELECT title FROM films ORDER BY tmdb_id')).toEqual([
-    { title: 'Gone' },
+    { title: null },
     { title: 'Le Phare de papier' },
   ]);
+});
+
+test('the daily task clears a film it cannot fetch before 6 months, and the diary keeps its entry', async () => {
+  const { db, env } = setUp();
+  await addViewing(env, 'author', viewing, now);
+  const down = { DB: db.d1 } as Env;
+  const stored = () => db.rows('SELECT title, original_title, release_date, poster_path, genre_ids FROM films')[0];
+  const empty = { title: null, original_title: null, release_date: null, poster_path: null, genre_ids: null };
+
+  await keepFilms(down, now + filmLimit);
+  expect(stored()).not.toEqual(empty);
+  await keepFilms(down, now + filmLimit + 1);
+  expect(stored()).toEqual(empty);
+  expect(await diaryOf(down, 'author', now + filmLimit + 1)).toMatchObject([
+    { film: { title: 'Film indisponible pour le moment', poster: null }, rating: 3.5, review: 'Mine.' },
+  ]);
+  expect(await diaryOf(env, 'author', now + filmLimit + 1)).toMatchObject([{ film: { title: 'Le Phare de papier' } }]);
+});
+
+test('the daily task refreshes old films without anyone visiting', async () => {
+  const { db, env } = setUp();
+  await addViewing(env, 'author', viewing, now);
+  await keepFilms(env, now + filmLife + 1);
+  expect(db.rows('SELECT fetched_at FROM films')).toEqual([{ fetched_at: now + filmLife + 1 }]);
 });

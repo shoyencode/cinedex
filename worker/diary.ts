@@ -56,7 +56,7 @@ export async function addViewing(env: Env, memberId: string, body: Record<string
   const filmId = body.filmId;
   if (typeof filmId !== 'number' || !Number.isSafeInteger(filmId) || filmId < 1) throw new Refused(400, 'film');
   const values = viewing(body, now);
-  if (!(await findFilm(env.DB, filmId))) await saveFilm(env.DB, await filmFromTmdb(env, filmId), now);
+  if (!(await findFilm(env.DB, filmId))?.title) await saveFilm(env.DB, await filmFromTmdb(env, filmId), now);
   const id = crypto.randomUUID();
   await createEntry(env.DB, id, memberId, filmId, values, now);
   return { id };

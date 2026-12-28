@@ -82,7 +82,13 @@ export function posterAddress(path: string | null) {
 }
 
 /** A film as the interface shows it. */
-export function shown(film: Pick<TmdbFilm, 'tmdbId' | 'title' | 'releaseDate' | 'posterPath'>) {
+export function shown(film: Pick<TmdbFilm, 'tmdbId' | 'releaseDate' | 'posterPath'> & { title: string | null }) {
   const year = film.releaseDate ? Number(film.releaseDate.slice(0, 4)) : null;
-  return { id: film.tmdbId, title: film.title, year, poster: posterAddress(film.posterPath) };
+  // Without a title, its data was cleared: it shows again once fetched from TMDB.
+  return {
+    id: film.tmdbId,
+    title: film.title ?? 'Film indisponible pour le moment',
+    year,
+    poster: posterAddress(film.posterPath),
+  };
 }

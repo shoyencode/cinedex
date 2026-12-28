@@ -8,7 +8,7 @@ export type Entry = {
   id: string;
   memberId: string;
   tmdbId: number;
-  title: string;
+  title: string | null;
   releaseDate: string | null;
   posterPath: string | null;
   fetchedAt: number;
@@ -34,7 +34,13 @@ export function findEntry(db: D1Database, id: string) {
 export function findFilm(db: D1Database, tmdbId: number) {
   const sql = `SELECT tmdb_id AS tmdbId, title, release_date AS releaseDate, poster_path AS posterPath,
     fetched_at AS fetchedAt FROM films WHERE tmdb_id = ?`;
-  return db.prepare(sql).bind(tmdbId).first<Omit<TmdbFilm, 'originalTitle' | 'genreIds'> & { fetchedAt: number }>();
+  return db.prepare(sql).bind(tmdbId).first<{
+    tmdbId: number;
+    title: string | null;
+    releaseDate: string | null;
+    posterPath: string | null;
+    fetchedAt: number;
+  }>();
 }
 
 /** Adds the film or brings it up to date. An upsert, never a replacement: the entries keep their film. */
@@ -48,6 +54,20 @@ export async function saveFilm(db: D1Database, film: TmdbFilm, now: number) {
     .prepare(sql)
     .bind(tmdbId, title, originalTitle, releaseDate, posterPath, JSON.stringify(genreIds), now)
     .run();
+}
+
+/** Removes what came from TMDB from the films fetched before `limit`. The rows stay: diaries point to them. */
+export async function clearFilms(db: D1Database, limit: number) {
+  const sql = `UPDATE films SET title = NULL, original_title = NULL, release_date = NULL, poster_path = NULL,
+    genre_ids = NULL WHERE fetched_at < ? AND title IS NOT NULL`;
+  await db.prepare(sql).bind(limit).run();
+}
+
+/** A film that TMDB no longer has: its data goes, and it is asked for again only when it is old again. */
+export async function forgetFilm(db: D1Database, tmdbId: number, now: number) {
+  const sql = `UPDATE films SET title = NULL, original_title = NULL, release_date = NULL, poster_path = NULL,
+    genre_ids = NULL, fetched_at = ? WHERE tmdb_id = ?`;
+  await db.prepare(sql).bind(now, tmdbId).run();
 }
 
 /** The films fetched before `limit`, oldest first. */
