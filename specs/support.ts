@@ -27,6 +27,19 @@ export async function checkAccessibility(page: Page) {
   expect(violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes.length})`)).toEqual([]);
 }
 
+/** From now on the server keeps its data until `release` is called. */
+export async function holdData(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/**', async (route) => {
+    if (!/\/api\/(me$|auth\/)/.test(route.request().url())) await released;
+    await route.continue();
+  });
+  return release;
+}
+
 /** From now on the server gives no data: only who is signed in, and sign-in itself, still answer. */
 export async function cutData(page: Page) {
   await page.route('**/api/**', (route) =>

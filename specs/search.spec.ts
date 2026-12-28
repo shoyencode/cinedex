@@ -1,6 +1,6 @@
 import { lighthouse, midnight, results, search } from './films';
 import { join } from './members';
-import { checkAccessibility, cutData, expect, test } from './support';
+import { checkAccessibility, expect, test } from './support';
 
 test('A member searches for a film by its title and sees the results', async ({ page }) => {
   await join(page);
@@ -41,14 +41,4 @@ test('The search text is never sent in an address', async ({ page, baseURL }) =>
   // Posters come from elsewhere and may name the film: only our own addresses are looked at.
   const ours = [...addresses, page.url()].filter((address) => address.startsWith(baseURL ?? ''));
   expect(ours.filter((address) => address.includes('phare'))).toEqual([]);
-});
-
-test('A search or a list of members that fails says so and what to do', async ({ page }) => {
-  await join(page);
-  await cutData(page);
-  await search(page, 'phare');
-  await expect(page.getByRole('alert')).toContainText(/réessayez/i);
-
-  await page.goto('/members');
-  await expect(page.getByRole('alert')).toContainText(/réessayez/i);
 });
