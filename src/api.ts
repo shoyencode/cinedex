@@ -1,0 +1,41 @@
+export type Member = { id: string; name: string; role: 'owner' | 'member' };
+
+/** A refusal of the API, with its short word (see worker/auth/refused.ts). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
+  const data = (await response.json()) as T & { error?: string };
+  if (!response.ok) throw new ApiError(response.status, data.error ?? 'server');
+  return data;
+}
+
+export function get<T>(path: string) {
+  return call<T>(path);
+}
+
+export function post<T = unknown>(path: string, body: unknown = {}) {
+  return call<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+}
+
+const sentences: Record<string, string> = {
+  invitation: "Ce lien n'est plus valable. Demandez une nouvelle invitation.",
+  name: 'Choisissez un nom de 1 à 40 caractères.',
+  'name-taken': 'Ce nom est déjà pris. Choisissez-en un autre.',
+  code: "Ce code n'est pas le bon. Vérifiez-le et réessayez.",
+  'setup-done': 'Le compte propriétaire existe déjà. Connectez-vous avec votre clé d’accès.',
+  'not-configured': "L'installation n'est pas configurée : le code propriétaire manque ou fait moins de 20 caractères.",
+  passkey: "La clé d'accès n'a pas été acceptée. Réessayez.",
+};
+
+/** What to tell the person after a failed request. */
+export function sentence(error: unknown) {
+  return (error instanceof ApiError && sentences[error.code]) || 'Le serveur ne répond pas. Réessayez dans un instant.';
+}

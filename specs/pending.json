@@ -1,8 +1,4 @@
 [
-  "A person with an invitation link joins and reaches their empty diary",
-  "A visitor who opens the diary is sent to sign-in and told how to get an invitation",
-  "The sign-in page is accessible",
-  "The join page is accessible",
   "A member searches for a film by its title and sees the results",
   "A search with no result says so and suggests another search",
   "The search page is accessible",

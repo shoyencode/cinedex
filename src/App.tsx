@@ -1,10 +1,84 @@
-import app from '../app.json';
+import { useCallback, useEffect, useState } from 'react';
+import { ApiError, get, type Member } from './api';
+import { navigate } from './navigate';
+import { Diary } from './pages/Diary';
+import { Register } from './pages/Register';
+import { SignIn } from './pages/SignIn';
+
+/** undefined: not known yet; null: a visitor. */
+type Session = Member | null | undefined;
 
 export function App() {
-  return (
-    <main>
-      <h1>{app.name}</h1>
-      <p>{app.description}</p>
-    </main>
-  );
+  const [path, setPath] = useState(location.pathname);
+  const [member, setMember] = useState<Session>(undefined);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const show = () => setPath(location.pathname);
+    addEventListener('popstate', show);
+    return () => removeEventListener('popstate', show);
+  }, []);
+
+  const load = useCallback(async () => {
+    setFailed(false);
+    try {
+      setMember(await get<Member>('/api/me'));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) setMember(null);
+      else setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const signedIn = useCallback(async () => {
+    await load();
+    navigate('/diary');
+  }, [load]);
+  const signedOut = useCallback(() => {
+    setMember(null);
+    navigate('/');
+  }, []);
+
+  const registering = path === '/join' || path === '/setup';
+  // Every other address is the diary of a member, or the sign-in page of a visitor.
+  useEffect(() => {
+    if (member === null && !registering && path !== '/') navigate('/');
+    if (member && !registering && path !== '/diary') navigate('/diary');
+  }, [member, registering, path]);
+
+  function screen() {
+    if (failed) {
+      return (
+        <div role="alert">
+          <h1>cinedex</h1>
+          <p>Le serveur ne répond pas. Vérifiez votre connexion et réessayez.</p>
+          <button type="button" onClick={load}>
+            Réessayer
+          </button>
+        </div>
+      );
+    }
+    if (member === undefined) return <p role="status">Chargement…</p>;
+    if (!member) {
+      return registering ? (
+        <Register setup={path === '/setup'} onSignedIn={signedIn} />
+      ) : (
+        <SignIn onSignedIn={signedIn} />
+      );
+    }
+    if (registering) {
+      return (
+        <>
+          <h1>Vous êtes déjà connecté</h1>
+          <p>Ce lien n'a pas été utilisé. Pour créer un autre compte, déconnectez-vous d'abord.</p>
+          <a href="/diary">Voir mon journal</a>
+        </>
+      );
+    }
+    return <Diary member={member} onSignedOut={signedOut} />;
+  }
+
+  return <main>{screen()}</main>;
 }
