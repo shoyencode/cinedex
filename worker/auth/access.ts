@@ -1,3 +1,4 @@
+import { findEntry } from '../data/diary';
 import { Refused } from './refused';
 import { currentSession } from './session';
 
@@ -7,4 +8,14 @@ export async function requireMember(db: D1Database, request: Request, now: numbe
   if (!session) throw new Refused(401, 'signed-out');
   const headers: Record<string, string> = session.renewed ? { 'set-cookie': session.renewed } : {};
   return { member: session.member, headers };
+}
+
+/**
+ * A viewing that this member may change or delete: their own. Anyone else's is answered as if it did not exist.
+ * The writes of worker/data/diary.ts name the member too.
+ */
+export async function requireOwnEntry(db: D1Database, entryId: string, memberId: string) {
+  const entry = await findEntry(db, entryId);
+  if (entry?.memberId !== memberId) throw new Refused(404, 'entry-unknown');
+  return entry;
 }

@@ -9,6 +9,9 @@ To update before adding any data or access.
 | Session: hash of the token, expiry | Stay signed in | D1 `sessions`, cookie `__Host-session` in the browser | The application only | 90 days after the last use (then deleted at the next sign-in), or until sign-out |
 | Challenge: hash, expiry | Make each passkey answer work once | D1 `challenges` | The application only | Usable 5 minutes, deleted when answered or at the next sign-in attempt after that |
 | Invitation: hash of the token, who made it, who used it, expiry | A link serves one person, once | D1 `invitations` | The application only | Until the account of its maker or user is deleted |
+| Film from TMDB: title, date, poster address, genres | Show a diary without asking TMDB each time | D1 `films` | Members | Not personal; fetched again after 5 months when displayed, or a few of the oldest at each search |
+| Diary entry: member, film, viewing date, rating, origin, date of creation | The diary | D1 `diary_entries` | Signed-in members; only its author changes or deletes it | Until its author deletes it, or their account is deleted |
+| Review: text, date of last change | The diary | D1 `reviews` | As its entry | Until emptied, or its entry is deleted |
 | Hash of a used `OWNER_CODE` | The code never works twice | D1 `invitations` | The application only | Forever; linked to no person |
 
 

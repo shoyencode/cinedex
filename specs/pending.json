@@ -1,13 +1,6 @@
 [
-  "A member dates a film, rates it in half stars and writes a review in the diary",
-  "A rating outside 0.5 to 5 is refused with a message that says what to do",
-  "The diary lists the films of a member from the latest viewing to the oldest",
-  "The diary page is accessible",
   "A member sees another member's profile, ratings and reviews",
   "A visitor who is not signed in is refused the profiles, ratings and reviews of members",
-  "A rating that is not a whole half star, such as 3.7, is refused",
-  "A member changes the date, rating and review of a viewing",
-  "A member deletes a viewing from the diary",
   "The \"À propos\" page credits TMDB and links to the source code",
   "A member cannot change or delete another member's diary entry, rating or review"
 ]

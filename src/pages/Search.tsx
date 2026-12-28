@@ -45,6 +45,10 @@ export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
               <Poster address={film.poster} />
               <h2>{film.title}</h2>
               <p>{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
+              {/* Or the year and the link would read as one word. */}{' '}
+              <a className="action" href={`/films/${film.id}`} aria-label={`Ajouter au journal : ${film.title}`}>
+                Ajouter au journal
+              </a>
             </li>
           ))}
         </ul>

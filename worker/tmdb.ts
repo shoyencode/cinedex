@@ -66,6 +66,15 @@ export async function searchTmdb(env: Env, title: string): Promise<TmdbFilm[]> {
   return results.map(toFilm);
 }
 
+export async function filmFromTmdb(env: Env, tmdbId: number): Promise<TmdbFilm> {
+  if (env.TMDB_FIXTURES === '1') {
+    const film = fixtures.find((fixture) => fixture.tmdbId === tmdbId);
+    if (!film) throw new Refused(404, 'film-unknown');
+    return film;
+  }
+  return toFilm(await ask<Answer>(env, `movie/${tmdbId}`, {}));
+}
+
 /** Where the browser loads a poster from. It is never copied or stored here. */
 export function posterAddress(path: string | null) {
   if (!path) return null;
