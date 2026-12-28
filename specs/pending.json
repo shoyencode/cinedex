@@ -8,6 +8,5 @@
   "A rating that is not a whole half star, such as 3.7, is refused",
   "A member changes the date, rating and review of a viewing",
   "A member deletes a viewing from the diary",
-  "The \"À propos\" page credits TMDB and links to the source code",
   "A member cannot change or delete another member's diary entry, rating or review"
 ]

@@ -2,8 +2,11 @@ export function About() {
   return (
     <>
       <h1>À propos</h1>
+      <p className="brand">cinedex</p>
       <p>cinedex est un journal de films entre amis, sans but lucratif.</p>
       <h2>Films et affiches</h2>
+      {/* TMDB's approved logo, unaltered, and smaller than our name. */}
+      <img className="tmdb-logo" src="/tmdb-logo.svg" alt="Logo TMDB" />
       <p>Les informations sur les films et leurs affiches viennent de The Movie Database (TMDB).</p>
       <p lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       <p>Ce produit utilise l'API de TMDB, mais n'est ni approuvé ni certifié par TMDB.</p>

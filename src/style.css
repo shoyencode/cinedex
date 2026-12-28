@@ -143,6 +143,16 @@ button:disabled {
   background: var(--surface);
 }
 
+.brand {
+  margin: 0;
+  font-size: 2.5rem;
+  font-weight: 700;
+}
+
+.tmdb-logo {
+  height: 1rem;
+}
+
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
