@@ -20,12 +20,14 @@ async function addVirtualDevice(page: Page) {
   });
 }
 
-/** Enrols a new member with a random name and leaves them on their diary. */
+/** Enrols a new member with a random name, leaves them on their diary and returns the name. */
 export async function join(page: Page) {
   await addVirtualDevice(page);
   await page.goto(invitationLink);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rejoindre cinedex');
-  await page.getByLabel('Nom affiché').fill(`Member ${randomUUID().slice(0, 8)}`);
+  const name = `Member ${randomUUID().slice(0, 8)}`;
+  await page.getByLabel('Nom affiché').fill(name);
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+  return name;
 }

@@ -9,5 +9,7 @@
   "A member dates a film, rates it in half stars and writes a review in the diary",
   "A rating outside 0.5 to 5 is refused with a message that says what to do",
   "The diary lists the films of a member from the latest viewing to the oldest",
-  "The diary page is accessible"
+  "The diary page is accessible",
+  "A member sees another member's profile, ratings and reviews",
+  "A visitor who is not signed in is refused the profiles, ratings and reviews of members"
 ]
