@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
-import { filmLife } from './films';
+import { filmLife, refreshOldest } from './films';
 import { testDatabase } from './test-db';
 
 const now = Date.parse('2026-06-01T12:00:00Z');
@@ -63,4 +63,16 @@ test('fetches a film again after 5 months, and keeps it if TMDB cannot be asked'
   expect(await title({ DB: db.d1 } as Env, now + filmLife + 1)).toBe('Old title');
   expect(await title(env, now + filmLife + 1)).toBe('Le Phare de papier');
   expect(await diaryOf(env, 'author', now)).toHaveLength(1);
+});
+
+test('goes on refreshing when TMDB has removed a film', async () => {
+  const { db, env } = setUp();
+  await addViewing(env, 'author', viewing, now);
+  db.d1.prepare("INSERT INTO films VALUES (1, 'Gone', 'Gone', NULL, NULL, '[]', 0)").run();
+  db.d1.prepare('UPDATE films SET title = ?, fetched_at = 1 WHERE tmdb_id = ?').bind('Old title', filmId).run();
+  await refreshOldest(env, now + filmLife);
+  expect(db.rows('SELECT title FROM films ORDER BY tmdb_id')).toEqual([
+    { title: 'Gone' },
+    { title: 'Le Phare de papier' },
+  ]);
 });

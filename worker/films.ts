@@ -1,9 +1,10 @@
 // What we keep of a film, and for how long.
+import { Refused } from './auth/refused';
 import { findFilm, saveFilm, staleFilms } from './data/diary';
 import type { Env } from './env';
 import { filmFromTmdb, shown } from './tmdb';
 
-// TMDB's limit on caching is unverified: 5 months is a cautious choice, to check with the owner.
+// TMDB's terms do not allow caching for longer than 6 months: films are fetched again after 5, to keep a margin.
 export const filmLife = 150 * 24 * 60 * 60 * 1000;
 
 /** At most this many films are fetched again in one request, well under the limit of outgoing calls. */
@@ -17,8 +18,9 @@ export async function refreshFilms(env: Env, tmdbIds: number[], now: number) {
   for (const tmdbId of [...new Set(tmdbIds)].slice(0, perRequest)) {
     try {
       await saveFilm(env.DB, await filmFromTmdb(env, tmdbId), now);
-    } catch {
-      return;
+    } catch (error) {
+      // A film that TMDB removed must not hold back the others.
+      if (!(error instanceof Refused && error.code === 'film-unknown')) return;
     }
   }
 }
