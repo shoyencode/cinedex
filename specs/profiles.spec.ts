@@ -1,7 +1,7 @@
 import type { APIRequestContext, Browser, Page, Request, Response } from '@playwright/test';
-import { deleteViewing, entries, fillViewing, lighthouse, logViewing, openViewing } from './films';
+import { deleteViewing, entries, fillViewing, lighthouse, logViewing, openViewing, results, search } from './films';
 import { join } from './members';
-import { checkAccessibility, expect, test } from './support';
+import { checkAccessibility, cutData, expect, holdData, test } from './support';
 
 /** A second member, in their own browser, with one film rated and reviewed. */
 async function memberWithReview(browser: Browser) {
@@ -136,4 +136,71 @@ test("A member cannot change or delete another member's diary entry, rating or r
   await page.reload();
   await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
   await intruder.context().close();
+});
+
+/** A second member, in their own browser, with no film yet. Returns their name. */
+async function newMember(browser: Browser) {
+  const page = await (await browser.newContext()).newPage();
+  const name = await join(page);
+  await page.context().close();
+  return name;
+}
+
+test('A profile with no film says so', async ({ page, browser }) => {
+  await join(page);
+  await openProfile(page, await newMember(browser));
+  await expect(page.getByText(/aucun film/i)).toBeVisible();
+});
+
+test('The search, the member list and a profile say when they are loading', async ({ page, browser }) => {
+  await join(page);
+  const name = await newMember(browser);
+  const loading = page.getByRole('status').filter({ hasText: /chargement/i });
+
+  await page.goto('/search');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rechercher un film');
+  let release = await holdData(page);
+  await search(page, 'phare');
+  await expect(loading).toBeVisible();
+  release();
+  await expect(results(page).filter({ hasText: lighthouse })).toBeVisible();
+
+  // The shell has its own loading message: each screen is looked at only once it has asked for its data.
+  const asksForData = () => page.waitForRequest((request) => /\/api\/(?!me$|auth\/)/.test(request.url()));
+  release = await holdData(page);
+  let asked = asksForData();
+  await page.goto('/members');
+  await asked;
+  await expect(loading).toBeVisible();
+  release();
+  await page.getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+
+  release = await holdData(page);
+  asked = asksForData();
+  await page.reload();
+  await asked;
+  await expect(loading).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+});
+
+test('A search, a list of members or a profile that fails says so and what to do', async ({ page, browser }) => {
+  await join(page);
+  const name = await newMember(browser);
+  await openProfile(page, name);
+  const retry = page.getByRole('alert').filter({ hasText: /réessayez/i });
+  const heading = page.getByRole('heading', { level: 1 });
+  await cutData(page);
+  await page.reload();
+  // The heading shows the screen stayed: the alert of a diary that failed to load would not do.
+  await expect(heading).not.toHaveText('Mon journal');
+  await expect(retry).toBeVisible();
+
+  await page.goto('/members');
+  await expect(heading).toHaveText('Membres');
+  await expect(retry).toBeVisible();
+
+  await search(page, 'phare');
+  await expect(retry).toBeVisible();
 });
