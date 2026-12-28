@@ -165,15 +165,21 @@ test('The search, the member list and a profile say when they are loading', asyn
   release();
   await expect(results(page).filter({ hasText: lighthouse })).toBeVisible();
 
+  // The shell has its own loading message: each screen is looked at only once it has asked for its data.
+  const asksForData = () => page.waitForRequest((request) => /\/api\/(?!me$|auth\/)/.test(request.url()));
   release = await holdData(page);
+  let asked = asksForData();
   await page.goto('/members');
+  await asked;
   await expect(loading).toBeVisible();
   release();
   await page.getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 
   release = await holdData(page);
+  asked = asksForData();
   await page.reload();
+  await asked;
   await expect(loading).toBeVisible();
   release();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);

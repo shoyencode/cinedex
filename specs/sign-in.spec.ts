@@ -134,6 +134,8 @@ test('A diary that is loading says so', async ({ page }) => {
   await join(page);
   const release = await holdData(page);
   await page.reload();
+  // The shell of the application has its own loading message, and no heading: wait for the diary itself.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
   await expect(page.getByRole('status').filter({ hasText: /chargement/i })).toBeVisible();
 
   release();
