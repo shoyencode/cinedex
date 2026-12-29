@@ -28,6 +28,8 @@ function useAction(onSessionChanged: () => void) {
 export function Devices({ member, onSessionChanged }: Props) {
   const { data, error, load } = useLoad<Passkeys>('/api/passkeys', onSessionChanged);
   const action = useAction(onSessionChanged);
+  // Held here, so that reloading the passkeys never takes away a recovery link that was not copied yet.
+  const [link, setLink] = useState('');
   const only = data?.passkeys.length === 1;
 
   const add = () =>
@@ -54,7 +56,7 @@ export function Devices({ member, onSessionChanged }: Props) {
       <h1>Mes appareils</h1>
       <p>Une clé d'accès permet à un appareil de se connecter. En retirer une déconnecte vos autres appareils.</p>
       {action.error && <p role="alert">{action.error}</p>}
-      {!data && <Loading error={error} retry={load} />}
+      {(!data || error) && <Loading error={error} retry={load} />}
       {data && (
         <>
           <ul className="devices" aria-label="Clés d'accès">
@@ -77,24 +79,27 @@ export function Devices({ member, onSessionChanged }: Props) {
           <button type="button" onClick={add}>
             Ajouter une clé d'accès
           </button>
-          {member.role === 'owner' && <Recoveries member={member} onSessionChanged={onSessionChanged} />}
+          {member.role === 'owner' && (
+            <Recoveries member={member} link={link} onLink={setLink} onSessionChanged={onSessionChanged} />
+          )}
         </>
       )}
     </>
   );
 }
 
+type RecoveryLink = { link: string; onLink: (link: string) => void };
+
 /** The owner helps a member who lost their device. */
-function Recoveries({ member, onSessionChanged }: Props) {
+function Recoveries({ member, link, onLink, onSessionChanged }: Props & RecoveryLink) {
   const { data, error, load } = useLoad<{ members: { id: string; name: string }[] }>('/api/members', onSessionChanged);
   const action = useAction(onSessionChanged);
-  const [link, setLink] = useState('');
   const others = data?.members.filter((other) => other.id !== member.id);
 
   const create = (memberId: string) =>
     action.act(async () => {
       const { token } = await post<{ token: string }>('/api/auth/recoveries', { memberId });
-      setLink(`${location.origin}/recover#${token}`);
+      onLink(`${location.origin}/recover#${token}`);
     });
 
   return (
@@ -104,7 +109,7 @@ function Recoveries({ member, onSessionChanged }: Props) {
         Pour un membre qui a perdu son appareil. Le lien sert une seule fois, pendant 7 jours : envoyez-le à cette
         personne seulement, car il donne accès à son compte.
       </p>
-      {!others && <Loading error={error} retry={load} />}
+      {(!others || error) && <Loading error={error} retry={load} />}
       {others?.length === 0 && <p>Aucun autre membre.</p>}
       {!!others?.length && (
         <ul className="devices">
