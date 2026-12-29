@@ -22,6 +22,10 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const back = entry
+    ? { href: '/diary', label: 'Retour à mon journal' }
+    : { href: '/search', label: 'Retour à la recherche' };
+
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -44,11 +48,7 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
       <div className="cover">
         {film.poster && <img className="backdrop" src={film.poster} alt="" />}
         <Poster address={film.poster} />
-        {entry ? (
-          <BackLink href="/diary" label="Retour à mon journal" />
-        ) : (
-          <BackLink href="/search" label="Retour à la recherche" />
-        )}
+        <BackLink href={back.href} label={back.label} />
       </div>
       <div>
         <div className="title">
@@ -75,6 +75,9 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
           <button type="submit" disabled={busy}>
             Enregistrer
           </button>
+          <a className="back-text" href={back.href}>
+            {back.label}
+          </a>
         </form>
       </div>
     </div>

@@ -83,6 +83,7 @@
   --bar: 5.25rem;
   --rail: 16.5rem;
   --thumbnail: 6rem;
+  --shadow: 0 1.25rem 3.125rem rgb(0 0 0 / 60%);
   --stars-width: min(14.375rem, 100vw - 9.5rem);
   --stars-height: 3.25rem;
   color-scheme: dark;
@@ -634,6 +635,7 @@ main:focus {
 .cover .poster {
   position: relative;
   width: 7.5rem;
+  box-shadow: var(--shadow);
 }
 
 .cover .back {
@@ -654,8 +656,21 @@ main:focus {
   margin-bottom: calc(var(--space) / 2);
 }
 
+.viewing label {
+  font-weight: 600;
+}
+
+.viewing :is(input, textarea) {
+  font-weight: 400;
+}
+
 .stack input[type="date"] {
   border-radius: var(--radius-pill);
+}
+
+/* The text link back of a large screen: a phone has the round button. */
+.back-text {
+  display: none;
 }
 
 .rating-head {
@@ -692,6 +707,8 @@ main:focus {
   padding: 0;
   opacity: 0;
   cursor: pointer;
+  /* A finger that scrolls the form over the stars leaves the note alone. */
+  touch-action: pan-y;
 }
 
 .star-input:focus-within {
@@ -893,9 +910,21 @@ button.round {
 
   .cover .poster {
     width: 100%;
+    box-shadow: none;
   }
 
   .title {
     text-align: left;
+  }
+
+  .title h1 {
+    font-size: 3.25rem;
+  }
+
+  .back-text {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--target);
   }
 }
