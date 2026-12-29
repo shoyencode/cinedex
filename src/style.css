@@ -570,6 +570,9 @@ main:focus {
 
 .film-title {
   margin: 0;
+  font-family: var(--title);
+  font-weight: 400;
+  line-height: 1.05;
   font-size: 1.25rem;
 }
 
@@ -600,6 +603,11 @@ main:focus {
 .search-form input {
   min-height: var(--button);
   border-radius: var(--radius-pill);
+}
+
+/* The status of a search stays in the page even when it says nothing. */
+.search-status:empty {
+  margin: 0;
 }
 
 .placeholders div {
