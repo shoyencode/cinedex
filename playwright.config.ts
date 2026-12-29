@@ -6,6 +6,8 @@ const executablePath = process.env.CHROME_PATH;
 export default defineConfig({
   testDir: 'specs',
   forbidOnly: !!process.env.CI,
+  // A trial (issue 76): the gate's machine would run one test file at a time, too close to its 10-minute limit.
+  workers: 2,
   // A pending test must fail on a clear assertion, before its own time runs out.
   timeout: 20_000,
   expect: { timeout: 4_000 },
