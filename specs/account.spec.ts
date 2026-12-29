@@ -301,7 +301,10 @@ test('Logs never contain names, reviews or tokens', async ({ page }) => {
   await exportButton(page).click();
   await expect(page.getByRole('alert')).toBeVisible();
   page.once('dialog', (dialog) => dialog.accept().catch(() => {}));
+  // Read once the deletion has been answered too, whether it succeeded or not.
+  const answered = page.waitForResponse((response) => response.request().method() !== 'GET');
   await deleteButton(page).click();
+  await answered;
 
   await expect.poll(server.logs, 'what the server printed').toContain('no such table');
   for (const secret of [member.name, 'Logged words', session]) expect(server.logs()).not.toContain(secret);
