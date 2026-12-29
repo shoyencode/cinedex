@@ -1,4 +1,9 @@
 [
+  "A member sets every rating in half stars with two buttons large enough for a finger",
+  "A member sets a rating by touching the stars",
+  "A member sets and saves a rating with the keyboard alone",
+  "The rating is named, written and announced to a screen reader as it changes",
+  "A member finds the rating of a viewing on its stars and can remove it",
   "A member adds a passkey and sees each passkey with the date it was created",
   "A member removes a passkey, which can no longer be used to sign in",
   "A member can never remove their last passkey, even from a page left open",

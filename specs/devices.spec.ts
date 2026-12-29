@@ -31,13 +31,14 @@ async function otherPerson(browser: Browser) {
 async function memberWithTwoDevices(page: Page) {
   const server = await privateServer();
   await server.serve(page.context());
-  server.clock.now = march;
   const member = await enrol(page);
+  await server.datePasskey(march);
   const first = await member.devices.passkeys();
   await openDevices(page);
-  server.clock.now = may;
   await addDevice(page, member.devices);
+  await server.datePasskey(may);
   const second = await member.devices.passkeys();
+  await page.reload();
   return { server, ...member, first, second };
 }
 
@@ -101,8 +102,8 @@ test("A member cannot see or remove another member's passkeys", async ({ page, b
   const { server, devices } = await memberWithTwoDevices(page);
   const other = await otherPerson(browser);
   await server.serve(other.context());
-  server.clock.now = june;
   await enrol(other);
+  await server.datePasskey(june);
   await openDevices(other);
   await expect(passkeyItems(other)).toHaveCount(1);
   await expect(passkeyItems(other)).toContainText(juneDay);

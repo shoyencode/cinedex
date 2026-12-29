@@ -118,11 +118,11 @@ test('A recovery link is valid 7 days', async ({ page: owner, browser }) => {
   await devicesOf(phone);
 
   const late = await createRecoveryLink(owner, member.name);
-  server.clock.now += week + minute;
+  await server.ageRecoveryLinks(week + minute);
   await expectDeadLink(phone, late);
 
   const inTime = await createRecoveryLink(owner, member.name);
-  server.clock.now += week - minute;
+  await server.ageRecoveryLinks(week - minute);
   await recover(phone, inTime);
   await lost.context().close();
   await phone.context().close();
@@ -177,20 +177,20 @@ test('A new owner code gives the owner back their account, once', async ({ page,
     return { visitor, devices };
   }
 
-  server.env.OWNER_CODE = firstCode;
+  await server.setOwnerCode(firstCode);
   const first = await typeCode(firstCode);
   await expect(first.visitor.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
 
   // The owner lost that device, and sets a new code in the dashboard.
-  server.env.OWNER_CODE = newCode;
+  await server.setOwnerCode(newCode);
   const back = await typeCode(newCode);
   await expect(back.visitor.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
   await openDevices(back.visitor);
   // The same account, with one more passkey: no second owner.
   await expect(passkeyItems(back.visitor)).toHaveCount(2);
-  expect(server.rows('SELECT display_name FROM members')).toEqual([{ display_name: name }]);
+  expect(await server.rows('SELECT display_name FROM members')).toEqual([{ display_name: name }]);
   const hash = createHash('sha256').update(newCode).digest('base64url');
-  expect(server.rows(`SELECT kind, member_id FROM invitations WHERE token_hash = '${hash}'`)).toEqual([
+  expect(await server.rows('SELECT kind, member_id FROM invitations WHERE token_hash = ?', hash)).toEqual([
     { kind: 'owner', member_id: null },
   ]);
 
