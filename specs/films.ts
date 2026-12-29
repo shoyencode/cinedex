@@ -4,16 +4,24 @@ import { expect, type Page } from '@playwright/test';
 export const lighthouse = 'Le Phare de papier';
 export const midnight = 'Minuit à Valbrume';
 
-/** Opens the search page and searches for a title. */
+/**
+ * Opens the search page and searches for a title. Enter rather than a button: it submits a search form, and changes
+ * nothing where the results follow what is typed.
+ */
 export async function search(page: Page, title: string) {
   await page.goto('/search');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rechercher un film');
   await page.getByLabel('Titre du film').fill(title);
-  await page.getByRole('button', { name: 'Rechercher' }).click();
+  await page.getByLabel('Titre du film').press('Enter');
 }
 
 export function results(page: Page) {
   return page.getByRole('list', { name: 'Résultats' }).getByRole('listitem');
+}
+
+/** The films shown before anything is typed. */
+export function popular(page: Page) {
+  return page.getByRole('list', { name: 'Films populaires du moment' }).getByRole('listitem');
 }
 
 /** The films of the diary, one item per viewing. */
