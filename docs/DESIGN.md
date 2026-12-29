@@ -42,16 +42,17 @@ Drawings of every screen and state: <https://claude.ai/artifact/2Tw1XvsYLPQnCBD4
 - Steps of 4 px. Side margin of a screen: 20 px on a phone, 40 px on a large screen. Between blocks: 16 px.
 - Radius: pill for buttons and the search field, 22 px for cards, 16 px for fields, 14 px for posters.
 - Posters keep a 2:3 ratio.
+- On a large screen, lists fill the width; screens of text and forms keep a column of 44rem or so, centred.
 
 ## Components
 
 - **Buttons.** Main: amber pill, 52 px high. Secondary: transparent with `--border`. In a list of viewings: 44 px. One main button per screen.
 - **Navigation, phone.** Bottom bar: Journal, a round amber "+" (name: "Ajouter un film"), Membres. The current screen is marked with `aria-current="page"`.
-- **Navigation, large screen** (from 60rem). Left column 264 px: "cinedex", "Ajouter un film", Journal, Membres, then the account.
+- **Navigation, large screen** (from 60rem). Left column 264 px: "cinedex", "Ajouter un film", Journal, Membres, then the account. The screen takes the rest of the window. The column stays in place while the screen scrolls; in a short window the account scrolls on its own (under 30rem of height, the whole page scrolls).
 - **Account.** "Inviter un ami" (owner only), "Mes appareils", "Mes données", "Confidentialité", "À propos", "Se déconnecter". On a phone it is a section at the bottom of the diary, always in the page, and the round account button in the header jumps to it. It is not a menu that opens: its buttons must be found without opening anything.
 - **Friends.** Above the diary, one round initial per member, linking to their profile.
-- **A viewing.** One item of the list "Films vus": poster, title, "Vu le 12 décembre 2026", stars with "4,5 / 5" (or "Sans note"), review, then "Modifier" and "Supprimer" on one's own diary only. The latest one sits in a card with a larger poster. Two columns on a large screen.
-- **Search.** Field "Titre du film" and button "Rechercher". Results in the list "Résultats": two columns of posters on a phone, five on a large screen. The whole item leads to the form, and its name contains "Ajouter au journal".
+- **A viewing.** One item of the list "Films vus": poster, title, "Vu le 12 décembre 2026", stars with "4,5 / 5" (or "Sans note"), review, then "Modifier" and "Supprimer" on one's own diary only. The latest one sits in a card with a larger poster. Two columns or more on a large screen.
+- **Search.** Field "Titre du film" and button "Rechercher". Results in the list "Résultats": two columns of posters on a phone, as many as fit on a large screen (10rem each or more: five at 1280 px, eight at 1900 px). On a large screen the title and the field stay at the top while the results scroll. The whole item leads to the form, and its name contains "Ajouter au journal".
 - **Member list.** One card per member: name, then their latest posters.
 - **Viewing form.** Poster and title, rating, "Date de visionnage", "Critique", "Enregistrer".
 - **Delete.** The confirmation of the browser.
