@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { type Entry, type Film, post, sentence, sessionIsStale } from '../api';
+import { BackLink } from '../BackLink';
 import { Loading } from '../Loading';
 import { navigate } from '../navigate';
 import { Poster } from '../Poster';
@@ -37,31 +38,44 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
   }
 
   return (
-    <>
-      <h1>{film.title}</h1>
-      <div className="film">
+    <div className="viewing">
+      <div className="cover">
+        {film.poster && <img className="backdrop" src={film.poster} alt="" />}
         <Poster address={film.poster} />
-        <p>{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
+        {entry ? (
+          <BackLink href="/diary" label="Retour à mon journal" />
+        ) : (
+          <BackLink href="/search" label="Retour à la recherche" />
+        )}
       </div>
-      <form className="stack" onSubmit={save}>
-        <label>
-          Date de visionnage
-          <input type="date" required max={today()} value={watchedOn} onChange={(e) => setWatchedOn(e.target.value)} />
-        </label>
-        <StarRating value={rating} onChange={setRating} />
-        <label>
-          Critique
-          <textarea rows={6} maxLength={5000} value={review} onChange={(e) => setReview(e.target.value)} />
-        </label>
-        <button type="submit" disabled={busy}>
-          Enregistrer
-        </button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      <p>
-        <a href="/diary">Retour à mon journal</a>
-      </p>
-    </>
+      <div>
+        <div className="title">
+          <h1>{film.title}</h1>
+          <p className="muted">{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
+        </div>
+        <form className="stack" onSubmit={save}>
+          <StarRating value={rating} onChange={setRating} />
+          <label>
+            Date de visionnage
+            <input
+              type="date"
+              required
+              max={today()}
+              value={watchedOn}
+              onChange={(e) => setWatchedOn(e.target.value)}
+            />
+          </label>
+          <label>
+            Critique
+            <textarea rows={4} maxLength={5000} value={review} onChange={(e) => setReview(e.target.value)} />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <button type="submit" disabled={busy}>
+            Enregistrer
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 

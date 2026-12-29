@@ -86,7 +86,6 @@
   --thumbnail: 6rem;
   --stars-width: 14.375rem;
   --stars-height: 3.25rem;
-  --round: 3rem;
   color-scheme: dark;
   font-family: Inter, system-ui, sans-serif;
   line-height: 1.45;
@@ -200,26 +199,10 @@ button:disabled {
 
 .films {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--poster), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space);
   padding: 0;
   list-style: none;
-}
-
-.films li {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space) / 4);
-}
-
-.films h2,
-.films p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.films h2 {
-  font-size: 1rem;
 }
 
 .action {
@@ -227,10 +210,6 @@ button:disabled {
   align-items: center;
   justify-content: center;
   text-decoration: none;
-}
-
-.films li .action {
-  margin-top: auto;
 }
 
 .entries button,
@@ -274,10 +253,6 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   min-height: var(--target);
-}
-
-.film {
-  width: var(--poster);
 }
 
 .poster {
@@ -423,6 +398,220 @@ button:disabled {
   text-decoration: none;
 }
 
+.films a {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) / 4);
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.film-title {
+  font-family: var(--title);
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.search-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  margin-bottom: var(--space);
+}
+
+.search-head h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.search-form {
+  display: flex;
+  gap: calc(var(--space) / 2);
+  max-width: 35rem;
+  margin-bottom: var(--space);
+}
+
+.search-form label {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-form input {
+  min-height: var(--button);
+  border-radius: var(--radius-pill);
+}
+
+.placeholders div {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-poster);
+  background: var(--surface-raised);
+}
+
+.empty {
+  padding: var(--margin);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-family: var(--title);
+  font-size: 1.6rem;
+  text-align: center;
+}
+
+.back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--round);
+  height: var(--round);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.cover {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  margin: calc(-1 * var(--margin)) calc(-1 * var(--margin)) var(--space);
+  padding-top: var(--margin);
+  overflow: hidden;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  filter: blur(30px);
+}
+
+.cover .poster {
+  position: relative;
+  width: 7.5rem;
+}
+
+.cover .back {
+  position: absolute;
+  top: var(--margin);
+  left: var(--margin);
+}
+
+.title {
+  text-align: center;
+}
+
+.title p {
+  margin-top: 0;
+}
+
+.title h1 {
+  margin-bottom: calc(var(--space) / 2);
+}
+
+.stack input[type="date"] {
+  border-radius: var(--radius-pill);
+}
+
+.rating-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 calc(var(--space) / 2);
+  font-weight: 600;
+}
+
+.rating-head .muted {
+  font-weight: 400;
+}
+
+.rating-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.star-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: var(--stars-width);
+  height: var(--stars-height);
+}
+
+.star-input input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.star-input:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.stars {
+  --star: 0.95rem;
+  position: relative;
+  display: inline-flex;
+  width: calc(5 * var(--star));
+  vertical-align: -2px;
+}
+
+.star-input .stars {
+  --star: calc(var(--stars-width) / 5);
+}
+
+.stars svg {
+  flex: none;
+  width: var(--star);
+  height: var(--star);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.1;
+}
+
+.filled {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.filled svg {
+  fill: var(--accent);
+}
+
+button.round {
+  flex: none;
+  width: var(--round);
+  height: var(--round);
+  min-height: var(--round);
+  padding: 0;
+  border-color: var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1.5rem;
+}
+
+.on-form .bar {
+  display: none;
+}
+
+.shell.on-form {
+  padding-bottom: 0;
+}
+
 @media (min-width: 60rem) {
   :root {
     --margin: 2.5rem;
@@ -524,64 +713,44 @@ button:disabled {
   .account-button {
     display: none;
   }
-}
 
-.rating,
-.rating-row {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--space) / 2);
-}
+  .on-form .bar {
+    display: block;
+  }
 
-.rating {
-  flex-direction: column;
-}
+  .films {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 
-.stars {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--stars-width);
-  max-width: 100%;
-  height: var(--stars-height);
-  font-size: 2.75rem;
-}
+  .search-head .back,
+  .cover .back {
+    display: none;
+  }
 
-.stars input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  opacity: 0;
-  cursor: pointer;
-}
+  .viewing {
+    display: flex;
+    align-items: flex-start;
+    gap: 3.5rem;
+  }
 
-.stars:focus-within {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
+  .viewing > div:last-child {
+    width: 26rem;
+  }
 
-.star-picture {
-  position: relative;
-  display: inline-block;
-  color: var(--border);
-  line-height: 1;
-  white-space: nowrap;
-}
+  .cover {
+    margin: 0;
+    padding: 0;
+  }
 
-.star-picture > span {
-  position: absolute;
-  overflow: hidden;
-  color: var(--accent);
-}
+  .backdrop {
+    display: none;
+  }
 
-button.round {
-  flex: none;
-  width: var(--round);
-  height: var(--round);
-  padding: 0;
-  border-radius: 50%;
+  .cover .poster {
+    width: 22.5rem;
+  }
+
+  .title {
+    text-align: left;
+  }
 }

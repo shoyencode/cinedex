@@ -99,7 +99,13 @@ export function App() {
 
   if (failed || !member || registering) return <main>{screen()}</main>;
   const account = path === '/diary' || path === '/members';
-  const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary'];
+  // The form of a viewing has no bar on a phone: its own button leads back.
+  const classes = [
+    'shell',
+    account && 'has-account-button',
+    path === '/diary' && 'on-diary',
+    (filmId || entryId) && 'on-form',
+  ];
   return (
     <div className={classes.filter(Boolean).join(' ')}>
       <Navigation path={path} />
