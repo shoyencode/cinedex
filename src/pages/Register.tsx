@@ -6,6 +6,7 @@ import {
 import { type FormEvent, useEffect, useState } from 'react';
 import { ApiError, post, sentence } from '../api';
 import { CopyLink } from '../CopyLink';
+import { KeyIcon } from '../KeyIcon';
 
 /** Creates an account: /join with an invitation link, /setup for the owner with their code. */
 export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: () => Promise<void> }) {
@@ -48,28 +49,30 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
     setBusy(false);
   }
 
-  const title = <h1>{setup ? 'Installer cinedex' : 'Rejoindre cinedex'}</h1>;
+  const title = (
+    <h1>
+      {setup ? 'Installer ' : 'Rejoindre '}
+      <em>cinedex</em>
+    </h1>
+  );
   if (deadLink) {
     return (
-      <>
+      <div className="welcome centred">
         {title}
         <p role="alert">{deadLink}</p>
-        <a href="/">Se connecter</a>
-      </>
+        <a className="action" href="/">
+          Se connecter
+        </a>
+      </div>
     );
   }
   return (
-    <>
+    <div className="welcome">
+      {!setup && !passkeyFailed && <img className="posters short" src="/welcome-posters.svg" alt="" />}
+      {!setup && <p className="eyebrow">Vous êtes invité</p>}
       {title}
-      <p>
-        Les autres membres verront votre nom, les films de votre journal, vos notes et vos critiques. Les personnes qui
-        ne sont pas membres ne voient rien.
-      </p>
-      <p>
-        Pas de mot de passe : votre téléphone ou votre ordinateur crée une clé d'accès, protégée par son verrouillage.
-      </p>
       {passkeyFailed && (
-        <div className="notice" role="alert">
+        <div role="alert">
           <p>
             La clé d'accès n'a pas pu être créée. Si vous avez ouvert ce lien depuis une messagerie, ouvrez-le dans
             Safari ou Chrome.
@@ -77,6 +80,13 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
           <CopyLink link={location.href} label="Lien à ouvrir" />
         </div>
       )}
+      <p className="muted">
+        Les autres membres verront votre nom, les films de votre journal, vos notes et vos critiques. Les personnes qui
+        ne sont pas membres ne voient rien.
+      </p>
+      <p className="muted">
+        Pas de mot de passe : votre téléphone ou votre ordinateur crée une clé d'accès, protégée par son verrouillage.
+      </p>
       <form className="stack" onSubmit={submit}>
         {setup && (
           <label>
@@ -95,10 +105,16 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
           />
         </label>
         <button type="submit" disabled={busy || !browserSupportsWebAuthn()}>
+          <KeyIcon />
           {busy ? 'Création…' : 'Créer mon compte'}
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
-    </>
+      {!setup && (
+        <a className="switch" href="/">
+          Se connecter
+        </a>
+      )}
+    </div>
   );
 }
