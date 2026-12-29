@@ -41,8 +41,8 @@ export function Data(props: Props) {
     <>
       <h1>Mes données</h1>
       <p>
-        Un fichier JSON avec votre profil, vos clés d'accès (leur partie publique), vos visionnages, vos notes et vos
-        critiques.
+        Un fichier JSON avec votre profil, vos clés d'accès (leur partie publique), vos visionnages, vos notes, vos
+        catégories et vos critiques.
       </p>
       <button type="button" onClick={() => exporting.act(download)}>
         Télécharger mes données

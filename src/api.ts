@@ -2,8 +2,18 @@ export type Member = { id: string; name: string; role: 'owner' | 'member' };
 
 export type Film = { id: number; title: string; year: number | null; poster: string | null };
 
+/** A category of the form of a viewing, with its score in stars there. */
+export type Score = { id: string; name: string; score: number | null; deleted: boolean };
+
 /** A viewing of the diary. `rating` is in stars, from 0.5 to 5. */
-export type Entry = { id: string; film: Film; watchedOn: string | null; rating: number | null; review: string };
+export type Entry = {
+  id: string;
+  film: Film;
+  watchedOn: string | null;
+  rating: number | null;
+  review: string;
+  scores?: Score[];
+};
 
 /** A refusal of the API, with its short word (see worker/auth/refused.ts). */
 export class ApiError extends Error {
@@ -49,6 +59,11 @@ const sentences: Record<string, string> = {
   review: 'Votre critique dépasse 5000 caractères. Raccourcissez-la.',
   'film-unknown': "Ce film n'existe pas. Revenez à la recherche.",
   'entry-unknown': "Ce visionnage n'existe plus. Revenez à votre journal.",
+  'category-name': 'Choisissez un nom de 1 à 40 caractères.',
+  'category-exists': 'Une catégorie de ce nom existe déjà.',
+  'category-genres': 'Choisissez au moins un genre.',
+  'category-unknown': "Cette catégorie n'existe plus. Rechargez la page.",
+  'category-closed': "Cette catégorie ne s'applique plus à ce film. Rechargez la page.",
   'member-unknown': "Ce membre n'existe pas.",
   recovery: "Ce lien n'est plus valable. Demandez un nouveau lien de récupération.",
   'last-passkey': 'Vous ne pouvez pas retirer votre dernière clé d’accès.',

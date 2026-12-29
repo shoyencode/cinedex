@@ -1,13 +1,14 @@
 // A member's right to their data: take a copy of it, or erase it. Both only ever concern who is signed in.
 import { deleteMember, memberRows } from '../data/account';
 import type { Member } from '../data/accounts';
+import { genres } from '../genres';
 import { Refused } from './refused';
 
 const date = (time: number | null) => (time === null ? null : new Date(time).toISOString());
 
 /** What the member downloads. Public passkey data only, and nothing that would let somebody sign in. */
 export async function exportAccount(db: D1Database, memberId: string) {
-  const { profile, passkeys, sessions, links, diary } = await memberRows(db, memberId);
+  const { profile, passkeys, sessions, links, diary, categories, scores } = await memberRows(db, memberId);
   return {
     profile: profile && { ...profile, createdAt: date(profile.createdAt) },
     passkeys: passkeys.map((passkey) => ({ ...passkey, createdAt: date(passkey.createdAt) })),
@@ -18,8 +19,17 @@ export async function exportAccount(db: D1Database, memberId: string) {
       expiresAt: date(link.expiresAt),
       usedAt: date(link.usedAt),
     })),
-    diary: diary.map((entry) => ({
+    ratingCategories: categories.map(({ name, genreIds, createdAt, deletedAt }) => ({
+      name,
+      genres: genreIds && genres.filter((genre) => JSON.parse(genreIds).includes(genre.id)).map((genre) => genre.name),
+      createdAt: date(createdAt),
+      deletedAt: date(deletedAt),
+    })),
+    diary: diary.map(({ entryId, ...entry }) => ({
       ...entry,
+      categoryScores: scores
+        .filter((score) => score.entryId === entryId)
+        .map(({ category, score }) => ({ category, score: score / 2 })),
       rating: entry.rating === null ? null : entry.rating / 2,
       createdAt: date(entry.createdAt),
       reviewUpdatedAt: date(entry.reviewUpdatedAt),
