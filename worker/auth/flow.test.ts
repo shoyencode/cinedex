@@ -2,10 +2,11 @@ import { isoBase64URL, isoCBOR } from '@simplewebauthn/server/helpers';
 import { expect, test } from 'vitest';
 import { respond } from '../api';
 import { createMember } from '../data/accounts';
-import { spendRecoveryLink } from '../data/devices';
+import { addPasskey, spendRecoveryLink } from '../data/devices';
 import { testDatabase } from '../test-db';
 import { answeredChallenge, newChallenge } from './challenge';
 import type { AuthEnv } from './env';
+import { openSession } from './session';
 import { hash } from './tokens';
 
 const origin = 'https://example.test';
@@ -178,4 +179,28 @@ test('a challenge to add a passkey serves only the member who asked for it', asy
   await expect(answeredChallenge(d1, response, now)).rejects.toMatchObject({ code: 'passkey' });
   await expect(answeredChallenge(d1, response, now, 'b')).rejects.toMatchObject({ code: 'passkey' });
   expect(await answeredChallenge(d1, response, now, 'a')).toBe(challenge);
+});
+
+test('removing the old passkeys after a recovery also ends the other sessions', async () => {
+  const { d1, rows } = testDatabase();
+  const env: AuthEnv = { DB: d1, RP_ID: 'example.test', ORIGINS: origin };
+  const now = Date.now();
+  const key = (credentialId: string) => ({ credentialId, publicKey: 'k', counter: 0, transports: '' });
+  await createMember(d1, { id: 'a', name: 'A', role: 'member' }, key('old'), now);
+  await addPasskey(d1, 'a', key('new'), now);
+  const session = async () => (await openSession(d1, 'a', now)).split(';')[0] ?? '';
+  const mine = await session();
+  // Signed in with the lost phone after the recovery, before the old passkeys were removed.
+  const theirs = await session();
+  const request = (cookie: string) =>
+    new Request(`${origin}/api/auth/passkeys/remove-others`, {
+      method: 'POST',
+      body: JSON.stringify({ id: 'new' }),
+      headers: { origin, cookie },
+    });
+
+  expect((await respond(request(mine), env)).status).toBe(200);
+  expect(rows('SELECT credential_id FROM passkeys')).toEqual([{ credential_id: 'new' }]);
+  expect(rows('SELECT 1 FROM sessions')).toHaveLength(1);
+  expect((await respond(request(theirs), env)).status).toBe(401);
 });

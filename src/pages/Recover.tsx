@@ -75,9 +75,7 @@ export function OldPasskeys({ keep, onDone, onSessionChanged }: OfferProps) {
   const [error, setError] = useState('');
 
   async function remove() {
-    if (
-      !confirm("Retirer toutes vos autres clés d'accès ? Les appareils qui les portent ne pourront plus se connecter.")
-    ) {
+    if (!confirm("Retirer toutes vos autres clés d'accès ? Vos autres appareils seront déconnectés.")) {
       return;
     }
     setError('');

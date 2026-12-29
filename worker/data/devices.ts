@@ -40,11 +40,20 @@ export async function removePasskey(db: D1Database, memberId: string, id: string
   return results[1]?.meta.changes === 1;
 }
 
-/** Removes every passkey of this member but `keep`, which has to be theirs: otherwise nothing is removed. */
-export async function removeOtherPasskeys(db: D1Database, memberId: string, keep: string) {
-  const sql = `DELETE FROM passkeys WHERE member_id = ? AND credential_id != ?
-    AND EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ? AND member_id = ?)`;
-  await db.prepare(sql).bind(memberId, keep, keep, memberId).run();
+/**
+ * Removes every passkey of this member but `keep`, and ends their other sessions, which a removed passkey may have
+ * opened. `keep` has to be theirs: otherwise nothing is removed.
+ */
+export async function removeOtherPasskeys(db: D1Database, memberId: string, keep: string, session: string) {
+  const own = 'EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ? AND member_id = ?)';
+  await db.batch([
+    db
+      .prepare(`DELETE FROM sessions WHERE member_id = ? AND token_hash != ? AND ${own}`)
+      .bind(memberId, session, keep, memberId),
+    db
+      .prepare(`DELETE FROM passkeys WHERE member_id = ? AND credential_id != ? AND ${own}`)
+      .bind(memberId, keep, keep, memberId),
+  ]);
 }
 
 /** A new link replaces the unused ones of the same member. False if this is not a member other than the owner. */
