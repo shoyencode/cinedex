@@ -10,8 +10,5 @@
   "When the popular films cannot load, the screen says so and searching still works",
   "The keyboard stays in the search field while the results change",
   "A screen reader is told how many films were found, not once per letter",
-  "Back from a film, the typed title and its results are there again",
-  "On a large screen, the application takes the whole width of the window",
-  "On a large screen, the search field and the menu stay in view while the films scroll",
-  "On a large screen, the menu stays in view while a long diary scrolls"
+  "Back from a film, the typed title and its results are there again"
 ]

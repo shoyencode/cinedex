@@ -33,28 +33,30 @@ export function Search({ last, onSessionChanged }: { last: LastSearch; onSession
 
   return (
     <>
-      <div className="search-head">
-        <BackLink href="/diary" label="Retour à mon journal" />
-        <h1>Rechercher un film</h1>
+      <div className="search-top">
+        <div className="search-head">
+          <BackLink href="/diary" label="Retour à mon journal" />
+          <h1>Rechercher un film</h1>
+        </div>
+        <search>
+          <form id="search-form" className="search-form" onSubmit={search}>
+            <label>
+              <span className="sr">Titre du film</span>
+              <input
+                type="search"
+                placeholder="Titre du film"
+                required
+                maxLength={100}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <button type="submit" disabled={busy}>
+              Rechercher
+            </button>
+          </form>
+        </search>
       </div>
-      <search>
-        <form id="search-form" className="search-form" onSubmit={search}>
-          <label>
-            <span className="sr">Titre du film</span>
-            <input
-              type="search"
-              placeholder="Titre du film"
-              required
-              maxLength={100}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            Rechercher
-          </button>
-        </form>
-      </search>
       {busy && (
         <>
           <p role="status" className="muted">
