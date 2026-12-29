@@ -8,16 +8,25 @@ type State = { films?: Film[]; busy?: boolean; error?: string; retry?: boolean }
 // Refusals that the same search would get again.
 const final = ['query', 'tmdb-not-configured', 'tmdb-key'];
 
-export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
-  const [query, setQuery] = useState('');
-  const [{ films, busy, error, retry }, setState] = useState<State>({});
+export function Search({ memberId, onSessionChanged }: { memberId: string; onSessionChanged: () => void }) {
+  // The last results stay with this step of the history: "back" from a film finds them again. Only for who searched:
+  // the history of a shared computer outlives a sign-out.
+  const [kept] = useState(() => {
+    const step = history.state as { by: string; query: string; films: Film[] } | null;
+    return step?.by === memberId ? step : null;
+  });
+  const [query, setQuery] = useState(kept?.query ?? '');
+  const [{ films, busy, error, retry }, setState] = useState<State>({ films: kept?.films });
 
   async function search(event: FormEvent) {
     event.preventDefault();
     setState({ busy: true });
     try {
       // By POST: the text is never part of an address.
-      setState(await post<{ films: Film[] }>('/api/search', { query }));
+      const { films } = await post<{ films: Film[] }>('/api/search', { query });
+      // Not on another screen's step, if the person left while it searched.
+      if (location.pathname === '/search') history.replaceState({ by: memberId, query, films }, '');
+      setState({ films });
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();
       else

@@ -26,8 +26,10 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
     setError('');
     try {
       const address = entry ? `/api/entries/${entry.id}` : '/api/entries';
+      const from = location.pathname;
       await post(address, { filmId: film.id, watchedOn, rating, review });
-      navigate('/diary');
+      // Not if the person has gone to another screen while it saved.
+      if (location.pathname === from) navigate('/diary');
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();
       else setError(sentence(failure));
