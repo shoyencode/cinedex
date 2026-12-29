@@ -87,6 +87,11 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
       <p className="muted">
         Pas de mot de passe : votre téléphone ou votre ordinateur crée une clé d'accès, protégée par son verrouillage.
       </p>
+      {setup && (
+        <p className="muted">
+          Si le compte propriétaire existe déjà, un nouveau code lui ajoute une clé. Son nom ne change pas.
+        </p>
+      )}
       <form className="stack" onSubmit={submit}>
         {setup && (
           <label>

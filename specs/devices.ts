@@ -146,7 +146,8 @@ export async function expectDeadLink(page: Page, link: string) {
 export async function interceptWrite(page: Page, action: () => Promise<void>) {
   let caught: PageRequest | undefined;
   await page.route('**/api/**', (route) => {
-    if (route.request().method() === 'GET') return route.continue();
+    // fallback, not continue: a test with a server of its own answers from a route of the context.
+    if (route.request().method() === 'GET') return route.fallback();
     caught ??= route.request();
     return route.abort();
   });

@@ -2,6 +2,7 @@ import { requireMember } from './auth/access';
 import { Refused } from './auth/refused';
 import { authRoute, checkOrigin, readBody } from './auth/routes';
 import type { Member } from './data/accounts';
+import { listPasskeys } from './data/devices';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
 import { filmPage, refreshOldest } from './films';
@@ -17,6 +18,8 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
   switch (address) {
     case 'GET me':
       return (member) => member;
+    case 'GET passkeys':
+      return async (member) => ({ passkeys: await listPasskeys(env.DB, member.id) });
     case 'GET diary':
       return async (member) => ({ entries: await diaryOf(env, member.id, now) });
     case 'GET members':

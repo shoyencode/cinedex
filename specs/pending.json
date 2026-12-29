@@ -1,17 +1,13 @@
 [
-  "A member adds a passkey and sees each passkey with the date it was created",
-  "A member removes a passkey, which can no longer be used to sign in",
-  "A member can never remove their last passkey, even from a page left open",
-  "A member cannot see or remove another member's passkeys",
-  "The devices page is accessible",
-  "The devices page says when it is loading",
-  "A devices page that cannot be loaded says so and can be tried again",
-  "With no other member yet, the devices page of the owner says there is nobody to recover",
-  "A member who lost a phone recovers with a link from the owner, and every open session ends",
-  "After a recovery the member is offered to remove the old passkeys",
-  "A recovery link works only once",
-  "A recovery link is valid 7 days",
-  "Only the owner can create a recovery link",
-  "The recovery page is accessible",
-  "A new owner code gives the owner back their account, once"
+  "A member downloads one JSON file with their profile, passkeys, diary and reviews, and nobody else's",
+  "A download that fails says so and what to do",
+  "An account is deleted only after a clear confirmation",
+  "Deleting an account removes the member, their passkeys, sessions, diary and reviews at once",
+  "Deleting an account keeps the films, and changes nothing of anyone else's",
+  "A member can delete only their own account",
+  "The owner cannot delete their account while other members remain, and is told why",
+  "The invitation links of a deleted account no longer work",
+  "The privacy page says that backups keep deleted data for 7 days",
+  "Logs never contain names, reviews or tokens",
+  "The data and privacy pages are accessible"
 ]
