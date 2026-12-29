@@ -419,6 +419,12 @@ button:disabled {
   background: var(--surface);
 }
 
+/* A name may be long and have no space: it must not run over the screen beside it. */
+.account > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .account > a[aria-current] {
   font-weight: 600;
   text-decoration: underline 3px var(--accent);

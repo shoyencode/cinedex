@@ -31,7 +31,7 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
     });
 
   return (
-    <div className="account" id="account" tabIndex={-1}>
+    <section className="account" id="account" aria-label="Mon compte" tabIndex={-1}>
       {member.role === 'owner' && (
         <section>
           <h2>Inviter un ami</h2>
@@ -50,6 +50,6 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
         Se déconnecter
       </button>
       {error && <p role="alert">{error}</p>}
-    </div>
+    </section>
   );
 }

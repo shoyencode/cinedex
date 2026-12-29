@@ -3,7 +3,7 @@
 To do by hand on staging, after a deployment that changes film search, or after the key changes. It never shows the key.
 
 1. Open <https://cinedex-staging.shoyencode.workers.dev> and sign in.
-2. Open "Rechercher", type the title of a well-known film and press "Rechercher".
+2. Open "Ajouter un film", type the title of a well-known film and press "Rechercher".
 
 | What the screen shows | What it means |
 |---|---|
