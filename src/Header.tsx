@@ -4,6 +4,7 @@ import { type Member, post, sentence } from './api';
 const screens = [
   ['/diary', 'Journal'],
   ['/search', 'Rechercher'],
+  ['/members', 'Membres'],
   ['/about', 'À propos'],
 ];
 

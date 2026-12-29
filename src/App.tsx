@@ -4,9 +4,11 @@ import { Header } from './Header';
 import { navigate, screenKey, watchAddress } from './navigate';
 import { About } from './pages/About';
 import { Diary } from './pages/Diary';
+import { Members, Profile } from './pages/Members';
 import { Register } from './pages/Register';
 import { Search } from './pages/Search';
 import { SignIn } from './pages/SignIn';
+import { AddViewing, ChangeViewing } from './pages/Viewing';
 
 /** undefined: not known yet; null: a visitor. */
 type Session = Member | null | undefined;
@@ -43,7 +45,10 @@ export function App() {
 
   const registering = path === '/join' || path === '/setup';
   // Every unknown address is the diary of a member, or the sign-in page of a visitor.
-  const known = ['/diary', '/search', '/about'].includes(path);
+  const filmId = path.match(/^\/films\/(\d+)$/)?.[1];
+  const entryId = path.match(/^\/entries\/([\w-]+)$/)?.[1];
+  const memberId = path.match(/^\/members\/([\w-]+)$/)?.[1];
+  const known = ['/diary', '/search', '/members', '/about'].includes(path) || !!filmId || !!entryId || !!memberId;
   useEffect(() => {
     if (member === null && !registering && path !== '/') navigate('/');
     if (member && !registering && !known) navigate('/diary');
@@ -83,7 +88,11 @@ export function App() {
         <Header member={member} path={path} onSignedOut={signedOut} />
         {path === '/search' && <Search onSessionChanged={load} />}
         {path === '/about' && <About />}
-        {path === '/diary' && <Diary member={member} onSignedOut={signedOut} onSessionChanged={load} />}
+        {path === '/members' && <Members onSessionChanged={load} />}
+        {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
+        {filmId && <AddViewing key={path} filmId={filmId} onSessionChanged={load} />}
+        {entryId && <ChangeViewing key={path} entryId={entryId} onSessionChanged={load} />}
+        {path === '/diary' && <Diary member={member} onSessionChanged={load} />}
       </>
     );
   }

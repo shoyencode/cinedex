@@ -1,0 +1,25 @@
+import type { ReactNode } from 'react';
+import type { Entry } from './api';
+import { Poster } from './Poster';
+
+const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
+
+/** The viewings of a diary. `actions` gives what its author can do with each one. */
+export function Entries({ entries, actions }: { entries: Entry[]; actions?: (entry: Entry) => ReactNode }) {
+  return (
+    <ul className="entries" aria-label="Films vus">
+      {entries.map((entry) => (
+        <li key={entry.id}>
+          <Poster address={entry.film.poster} />
+          <div>
+            <h2>{entry.film.title}</h2>
+            <p>{entry.watchedOn ? `Vu le ${day.format(new Date(entry.watchedOn))}` : 'Date inconnue'}</p>
+            <p>{entry.rating === null ? 'Sans note' : `Note : ${entry.rating.toLocaleString('fr-FR')} / 5`}</p>
+            {entry.review && <p className="review">{entry.review}</p>}
+            {actions && <div className="actions">{actions(entry)}</div>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
