@@ -5,12 +5,13 @@ import { ApiError, get, sentence } from './api';
 export function useLoad<T>(address: string, onSessionChanged: () => void) {
   const [state, setState] = useState<{ data?: T; error?: string }>({});
   const load = useCallback(() => {
-    setState({});
+    // What is shown stays while it loads again. A screen of another address starts afresh: App gives it a key.
+    setState(({ data }) => ({ data }));
     get<T>(address).then(
       (data) => setState({ data }),
       (failure) => {
         if (failure instanceof ApiError && failure.status === 401) onSessionChanged();
-        else setState({ error: sentence(failure) });
+        else setState(({ data }) => ({ data, error: sentence(failure) }));
       },
     );
   }, [address, onSessionChanged]);

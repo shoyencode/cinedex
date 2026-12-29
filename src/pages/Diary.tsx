@@ -43,7 +43,7 @@ export function Diary({ onSessionChanged }: Props) {
     <>
       <h1>Mon journal</h1>
       {error && <p role="alert">{error}</p>}
-      {!data && <Loading error={failed} retry={load} />}
+      {(!data || failed) && <Loading error={failed} retry={load} />}
       {data?.entries.length === 0 && (
         <p>
           Aucun film pour l'instant. <a href="/search">Chercher un film à ajouter</a>

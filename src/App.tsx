@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Account } from './Account';
 import { ApiError, get, type Member } from './api';
 import { AccountButton, Navigation } from './Navigation';
-import { navigate, screenKey, watchAddress } from './navigate';
+import { followLinks, navigate, screenKey, watchAddress } from './navigate';
 import { About } from './pages/About';
 import { Devices } from './pages/Devices';
 import { Diary } from './pages/Diary';
 import { Members, Profile } from './pages/Members';
 import { OldPasskeys, Recover } from './pages/Recover';
 import { Register } from './pages/Register';
-import { Search } from './pages/Search';
+import { type LastSearch, Search } from './pages/Search';
 import { SignIn } from './pages/SignIn';
 import { AddViewing, ChangeViewing } from './pages/Viewing';
+
+const titles: Record<string, string> = {
+  diary: 'Mon journal',
+  search: 'Rechercher un film',
+  members: 'Membres',
+  about: 'À propos',
+  films: 'Ajouter au journal',
+  entries: 'Modifier un visionnage',
+};
 
 /** undefined: not known yet; null: a visitor. */
 type Session = Member | null | undefined;
@@ -25,6 +34,7 @@ export function App() {
   const [recovered, setRecovered] = useState('');
 
   useEffect(() => watchAddress(window, () => setAddress({ pathname: location.pathname, hash: location.hash })), []);
+  useEffect(() => followLinks(document, window), []);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -60,6 +70,34 @@ export function App() {
     if (member === null && !registering && path !== '/') navigate('/');
     if (member && !registering && !known) navigate('/diary');
   }, [member, registering, path, known]);
+
+  // A new screen without a new page: say its name, and start reading and tabbing from its top.
+  const title = member && !registering ? (titles[path.split('/')[1] ?? ''] ?? '') : '';
+  useEffect(() => {
+    document.title = memberId ? 'Profil · cinedex' : title ? `${title} · cinedex` : 'cinedex';
+  }, [title, memberId]);
+  const shown = useRef(path);
+  const lastSearch: LastSearch = useRef(null);
+  useEffect(() => {
+    if (shown.current === path) return;
+    shown.current = path;
+    document.querySelector('main')?.focus({ preventScroll: true });
+    // The results are kept for the way back from a film, and nowhere else.
+    if (path !== '/search' && !path.startsWith('/films/')) lastSearch.current = null;
+    // The page stays: ask again who is signed in, which another tab may have changed. Any other failure is left to
+    // the screen, so that a form being filled in is not lost.
+    get<Member>('/api/me').then(
+      (now) =>
+        setMember((before) => {
+          if (!before || before.id === now.id) return before;
+          lastSearch.current = null;
+          return now;
+        }),
+      (failure) => {
+        if (failure instanceof ApiError && failure.status === 401) setMember((before) => before && null);
+      },
+    );
+  }, [path]);
 
   function screen() {
     if (failed) {
@@ -101,7 +139,7 @@ export function App() {
     }
     return (
       <>
-        {path === '/search' && <Search onSessionChanged={load} />}
+        {path === '/search' && <Search last={lastSearch} onSessionChanged={load} />}
         {path === '/about' && <About />}
         {path === '/devices' && <Devices member={member} onSessionChanged={load} />}
         {path === '/members' && <Members onSessionChanged={load} />}
@@ -116,13 +154,14 @@ export function App() {
     );
   }
 
-  if (failed || !member || registering) return <main>{screen()}</main>;
+  if (failed || !member || registering) return <main tabIndex={-1}>{screen()}</main>;
   const account = path === '/diary' || path === '/members';
   const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary'];
   return (
-    <div className={classes.filter(Boolean).join(' ')}>
+    // Another member starts with their own screens: nothing of the previous one stays.
+    <div key={member.id} className={classes.filter(Boolean).join(' ')}>
       <Navigation path={path} />
-      <main>
+      <main tabIndex={-1}>
         {account && <AccountButton path={path} />}
         {screen()}
       </main>
