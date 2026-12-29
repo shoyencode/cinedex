@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Entry } from './api';
 import { Poster } from './Poster';
+import { Stars } from './StarRating';
 
 const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -14,7 +15,10 @@ export function Entries({ entries, actions }: { entries: Entry[]; actions?: (ent
           <div>
             <h2>{entry.film.title}</h2>
             <p>{entry.watchedOn ? `Vu le ${day.format(new Date(entry.watchedOn))}` : 'Date inconnue'}</p>
-            <p>{entry.rating === null ? 'Sans note' : `Note : ${entry.rating.toLocaleString('fr-FR')} / 5`}</p>
+            <p>
+              {entry.rating !== null && <Stars value={entry.rating} />}{' '}
+              {entry.rating === null ? 'Sans note' : `${entry.rating.toLocaleString('fr-FR')} / 5`}
+            </p>
             {entry.review && <p className="review">{entry.review}</p>}
             {actions && <div className="actions">{actions(entry)}</div>}
           </div>

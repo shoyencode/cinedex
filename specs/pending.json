@@ -9,10 +9,5 @@
   "The invitation links of a deleted account no longer work",
   "The privacy page says that backups keep deleted data for 7 days",
   "Logs never contain names, reviews or tokens",
-  "The data and privacy pages are accessible",
-  "A member sets every rating in half stars with two buttons large enough for a finger",
-  "A member sets a rating by touching the stars",
-  "A member sets and saves a rating with the keyboard alone",
-  "The rating is named, written and announced to a screen reader as it changes",
-  "A member finds the rating of a viewing on its stars and can remove it"
+  "The data and privacy pages are accessible"
 ]
