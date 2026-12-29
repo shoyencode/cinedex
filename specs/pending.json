@@ -10,11 +10,5 @@
   "When the popular films cannot load, the screen says so and searching still works",
   "The keyboard stays in the search field while the results change",
   "A screen reader is told how many films were found, not once per letter",
-  "Back from a film, the typed title and its results are there again",
-  "The application describes itself to a phone that installs it",
-  "The icons of the installed application have the sizes they announce",
-  "The mark of the maskable icon stays in the safe zone",
-  "An iPhone gets an icon of its own",
-  "Every icon is an amber mark on the dark background",
-  "The owner setup and account recovery screens lead back to signing in"
+  "Back from a film, the typed title and its results are there again"
 ]
