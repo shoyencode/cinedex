@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Account } from './Account';
 import { ApiError, get, type Member } from './api';
-import { Header } from './Header';
+import { AccountButton, Navigation } from './Navigation';
 import { navigate, screenKey, watchAddress } from './navigate';
 import { About } from './pages/About';
 import { Diary } from './pages/Diary';
@@ -85,17 +86,28 @@ export function App() {
     }
     return (
       <>
-        <Header member={member} path={path} onSignedOut={signedOut} />
         {path === '/search' && <Search onSessionChanged={load} />}
         {path === '/about' && <About />}
         {path === '/members' && <Members onSessionChanged={load} />}
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
         {filmId && <AddViewing key={path} filmId={filmId} onSessionChanged={load} />}
         {entryId && <ChangeViewing key={path} entryId={entryId} onSessionChanged={load} />}
-        {path === '/diary' && <Diary member={member} onSessionChanged={load} />}
+        {path === '/diary' && <Diary onSessionChanged={load} />}
       </>
     );
   }
 
-  return <main>{screen()}</main>;
+  if (failed || !member || registering) return <main>{screen()}</main>;
+  const account = path === '/diary' || path === '/members';
+  const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary'];
+  return (
+    <div className={classes.filter(Boolean).join(' ')}>
+      <Navigation path={path} />
+      <main>
+        {screen()}
+        {account && <AccountButton path={path} />}
+      </main>
+      <Account member={member} onSignedOut={signedOut} onSessionChanged={load} />
+    </div>
+  );
 }
