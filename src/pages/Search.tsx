@@ -1,13 +1,16 @@
 import { type FormEvent, useState } from 'react';
-import { type Film, post, sentence, sessionIsStale } from '../api';
+import { ApiError, type Film, post, sentence, sessionIsStale } from '../api';
 import { BackLink } from '../BackLink';
 import { Poster } from '../Poster';
 
-type State = { films?: Film[]; busy?: boolean; error?: string };
+type State = { films?: Film[]; busy?: boolean; error?: string; retry?: boolean };
+
+// Refusals that the same search would get again.
+const final = ['query', 'tmdb-not-configured', 'tmdb-key'];
 
 export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
   const [query, setQuery] = useState('');
-  const [{ films, busy, error }, setState] = useState<State>({});
+  const [{ films, busy, error, retry }, setState] = useState<State>({});
 
   async function search(event: FormEvent) {
     event.preventDefault();
@@ -17,7 +20,8 @@ export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
       setState(await post<{ films: Film[] }>('/api/search', { query }));
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();
-      else setState({ error: sentence(failure) });
+      else
+        setState({ error: sentence(failure), retry: !(failure instanceof ApiError && final.includes(failure.code)) });
     }
   }
 
@@ -28,7 +32,7 @@ export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
         <h1>Rechercher un film</h1>
       </div>
       <search>
-        <form className="search-form" onSubmit={search}>
+        <form id="search-form" className="search-form" onSubmit={search}>
           <label>
             <span className="sr">Titre du film</span>
             <input
@@ -58,7 +62,16 @@ export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
           </div>
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          {retry && (
+            <button type="submit" form="search-form" className="secondary">
+              Réessayer
+            </button>
+          )}
+        </div>
+      )}
       {!films && !busy && !error && (
         <p className="muted">Tapez le titre d'un film, en français ou dans sa langue d'origine.</p>
       )}
