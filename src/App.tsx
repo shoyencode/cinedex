@@ -78,7 +78,9 @@ export function App() {
       if (path === '/recover') {
         const onRecovered = async (passkey: string) => {
           setRecovered(passkey);
-          await signedIn();
+          await load();
+          // Not if the person has gone to another screen while the key was created.
+          if (location.pathname === '/recover') navigate('/diary');
         };
         return <Recover key={screenKey(address)} onRecovered={onRecovered} />;
       }
