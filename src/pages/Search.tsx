@@ -154,7 +154,7 @@ export function Search({
         </search>
       </div>
       {/* Always in the page: a region that appears with its text is often not read out. */}
-      <p role="status" className={none ? 'empty' : 'muted'}>
+      <p role="status" className={`search-status ${none ? 'empty' : 'muted'}`}>
         {status}
       </p>
       {(busy || popularBusy) && !films?.length && (

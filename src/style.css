@@ -606,7 +606,7 @@ main:focus {
 }
 
 /* The status of a search stays in the page even when it says nothing. */
-[role="status"]:empty {
+.search-status:empty {
   margin: 0;
 }
 
