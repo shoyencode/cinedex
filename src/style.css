@@ -160,6 +160,12 @@ input,
 textarea {
   background: var(--surface);
   color: var(--text);
+  /* Under 1rem, iOS zooms the page when a field gets the focus. */
+  font-size: 1rem;
+}
+
+input[type="search"] {
+  border-radius: var(--radius-pill);
 }
 
 button,
@@ -216,7 +222,7 @@ button:disabled {
 }
 
 .films h2 {
-  font-size: 1rem;
+  font-size: 1.25rem;
 }
 
 .action {
@@ -257,6 +263,8 @@ button:disabled {
 }
 
 .review {
+  font-family: var(--title);
+  font-style: italic;
   white-space: pre-line;
 }
 
@@ -409,6 +417,11 @@ button:disabled {
   padding: var(--space);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+.account > a[aria-current] {
+  font-weight: 600;
+  text-decoration: underline 3px var(--accent);
 }
 
 .account > a {

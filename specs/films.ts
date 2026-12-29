@@ -30,8 +30,8 @@ export async function fillViewing(page: Page, { date, rating, review }: Viewing)
   if (review) await page.getByLabel('Critique').fill(review);
 }
 
-/** Searches for a film, fills the form that adds it to the diary, and saves. */
-export async function submitViewing(page: Page, title: string, viewing: Viewing) {
+/** Searches for a film and opens the form that adds it to the diary. */
+export async function openNewViewing(page: Page, title: string) {
   await search(page, title);
   await results(page)
     .filter({ hasText: title })
@@ -43,6 +43,11 @@ export async function submitViewing(page: Page, title: string, viewing: Viewing)
     )
     .click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
+}
+
+/** Searches for a film, fills the form that adds it to the diary, and saves. */
+export async function submitViewing(page: Page, title: string, viewing: Viewing) {
+  await openNewViewing(page, title);
   await fillViewing(page, viewing);
   await page.getByRole('button', { name: 'Enregistrer' }).click();
 }

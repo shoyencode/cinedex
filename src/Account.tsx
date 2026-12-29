@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { type Member, post, sentence, sessionIsStale } from './api';
 import { CopyLink } from './CopyLink';
 
-type Props = { member: Member; onSignedOut: () => void; onSessionChanged: () => void };
+type Props = { member: Member; path: string; onSignedOut: () => void; onSessionChanged: () => void };
 
 /** Who is signed in, what only concerns their account, and the way out. */
-export function Account({ member, onSignedOut, onSessionChanged }: Props) {
+export function Account({ member, path, onSignedOut, onSessionChanged }: Props) {
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
 
@@ -42,7 +42,9 @@ export function Account({ member, onSignedOut, onSessionChanged }: Props) {
           {link && <CopyLink key={link} link={link} label="Lien d'invitation" />}
         </section>
       )}
-      <a href="/about">À propos</a>
+      <a href="/about" aria-current={path === '/about' ? 'page' : undefined}>
+        À propos
+      </a>
       <p>{member.name}</p>
       <button type="button" className="secondary" onClick={signOut}>
         Se déconnecter

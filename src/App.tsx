@@ -104,10 +104,10 @@ export function App() {
     <div className={classes.filter(Boolean).join(' ')}>
       <Navigation path={path} />
       <main>
-        {screen()}
         {account && <AccountButton path={path} />}
+        {screen()}
       </main>
-      <Account member={member} onSignedOut={signedOut} onSessionChanged={load} />
+      <Account member={member} path={path} onSignedOut={signedOut} onSessionChanged={load} />
     </div>
   );
 }
