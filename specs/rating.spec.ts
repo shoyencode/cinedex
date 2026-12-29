@@ -51,11 +51,13 @@ test.describe('on a touch screen', () => {
     const { width, height } = await box(stars(page));
     expect(height).toBeGreaterThanOrEqual(44);
 
-    // The left half of the fourth star, then the right end, then the right half of the first star.
+    // The left half of the fourth star, the right end, the left then the right half of the first star, then the
+    // fourth star again.
     for (const [position, text] of [
       [0.66, '3,5 sur 5'],
       [0.98, '5 sur 5'],
-      [0.1, '0,5 sur 5'],
+      [0.05, '0,5 sur 5'],
+      [0.15, '1 sur 5'],
       [0.66, '3,5 sur 5'],
     ] as const) {
       await stars(page).tap({ position: { x: width * position, y: height / 2 } });
