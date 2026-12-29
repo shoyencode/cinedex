@@ -27,4 +27,5 @@
 /src/pages/Register.tsx @shoyencode
 /worker/tmdb.ts @shoyencode
 /worker/data/accounts.ts @shoyencode
+/worker/data/account.ts @shoyencode
 /docs/PRODUCT.md @shoyencode
