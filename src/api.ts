@@ -2,6 +2,9 @@ export type Member = { id: string; name: string; role: 'owner' | 'member' };
 
 export type Film = { id: number; title: string; year: number | null; poster: string | null };
 
+/** A viewing of the diary. `rating` is in stars, from 0.5 to 5. */
+export type Entry = { id: string; film: Film; watchedOn: string | null; rating: number | null; review: string };
+
 /** A refusal of the API, with its short word (see worker/auth/refused.ts). */
 export class ApiError extends Error {
   constructor(
@@ -41,6 +44,12 @@ const sentences: Record<string, string> = {
   'tmdb-key': 'TMDB refuse la clé de cinedex. Prévenez la personne qui gère cinedex.',
   'tmdb-busy': 'TMDB reçoit trop de demandes. Attendez une minute et réessayez.',
   tmdb: 'TMDB ne répond pas. Réessayez dans un instant.',
+  rating: 'Choisissez une note entre 0,5 et 5, par demi-étoile, ou laissez le champ vide.',
+  date: 'Choisissez une date de visionnage qui ne soit pas dans le futur.',
+  review: 'Votre critique dépasse 5000 caractères. Raccourcissez-la.',
+  'film-unknown': "Ce film n'existe pas. Revenez à la recherche.",
+  'entry-unknown': "Ce visionnage n'existe plus. Revenez à votre journal.",
+  'member-unknown': "Ce membre n'existe pas.",
   passkey: "La clé d'accès n'a pas été acceptée. Réessayez.",
 };
 

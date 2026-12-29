@@ -8,6 +8,7 @@
   --radius: 0.5rem;
   --target: 2.75rem;
   --poster: 9rem;
+  --thumbnail: 6rem;
   color-scheme: dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
@@ -70,7 +71,9 @@ label,
 }
 
 input,
-button {
+textarea,
+button,
+.action {
   min-height: var(--target);
   padding: 0 var(--space);
   border: 1px solid var(--border);
@@ -78,7 +81,12 @@ button {
   font: inherit;
 }
 
-input {
+textarea {
+  padding: calc(var(--space) / 2) var(--space);
+}
+
+input,
+textarea {
   background: var(--surface);
   color: var(--text);
 }
@@ -129,6 +137,58 @@ button:disabled {
 
 .films h2 {
   font-size: 1rem;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.films li .action {
+  margin-top: auto;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  padding: 0;
+  list-style: none;
+}
+
+.entries li {
+  display: grid;
+  grid-template-columns: var(--thumbnail) 1fr;
+  align-items: start;
+  gap: var(--space);
+}
+
+.entries h2,
+.entries p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.review {
+  white-space: pre-line;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space);
+  margin-top: calc(var(--space) / 2);
+}
+
+.members a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+.film {
+  width: var(--poster);
 }
 
 .poster {

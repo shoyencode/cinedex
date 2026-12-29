@@ -2,6 +2,7 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- 2026-12-28: a film is saved when it is added to a diary and fetched again after 5 months; TMDB's terms do not allow more than 6 months (item copied by the owner), and this keeps a margin. A daily task refreshes old films, 20 at most, and clears after 170 days what it could not (170, plus a day, plus Cloudflare's 7-day restore, stays under 6 months). To change it, `filmLife` and `filmLimit` in `worker/films.ts`.
 - 2026-12-28: film data comes from TMDB through our server only, so the token never reaches a browser; posters load straight from TMDB, so none is copied. To change source, replace `worker/tmdb.ts`.
 - 2026-12-28: sign-in by passkey (`@simplewebauthn`), no password or email: free, and nothing to leak. Passkeys are bound to the host name, so moving to another domain later means keeping the old one online or enrolling everyone again. To go back, replace `worker/auth/`.
 - 2026-12-28: every member sees the ratings and reviews of the other members, and nobody else does: the owner's answer, as profiles are visible between members. To go back, change issue #3 and the tests of `specs/profiles.spec.ts`.

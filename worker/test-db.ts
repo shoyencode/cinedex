@@ -13,6 +13,7 @@ export function testDatabase() {
     return {
       bind: (...bound: SQLInputValue[]) => prepare(sql, bound),
       first: async () => db.prepare(sql).get(...values) ?? null,
+      all: async () => ({ results: db.prepare(sql).all(...values) }),
       run: async () => run(),
       execute: run,
     };

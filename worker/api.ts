@@ -2,19 +2,43 @@ import { requireMember } from './auth/access';
 import { Refused } from './auth/refused';
 import { authRoute, checkOrigin, readBody } from './auth/routes';
 import type { Member } from './data/accounts';
+import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
+import { filmPage, refreshOldest } from './films';
+import { members, profile } from './members';
 import { searchFilms } from './search';
 
 type Handler = (member: Member) => unknown;
 
 /** What each address gives to a signed-in member, or nothing for an unknown address. */
-function memberRoute(env: Env, request: Request, pathname: string): Handler | undefined {
-  if (request.method === 'GET') {
-    if (pathname === '/api/me') return (member) => member;
-    // The diary stays empty until films can be added (#3).
-    if (pathname === '/api/diary') return () => ({ entries: [] });
-  } else if (request.method === 'POST') {
-    if (pathname === '/api/search') return async () => ({ films: await searchFilms(env, await readBody(request)) });
+function memberRoute(env: Env, request: Request, pathname: string, now: number): Handler | undefined {
+  const [, resource, id = '', action] = pathname.match(/^\/api\/([a-z]+)(?:\/([\w-]+))?(?:\/([a-z]+))?$/) ?? [];
+  const address = [request.method, resource, id && ':id', action].filter(Boolean).join(' ');
+  switch (address) {
+    case 'GET me':
+      return (member) => member;
+    case 'GET diary':
+      return async (member) => ({ entries: await diaryOf(env, member.id, now) });
+    case 'GET members':
+      return () => members(env);
+    case 'GET members :id':
+      return () => profile(env, id, now);
+    case 'GET films :id':
+      return async () => ({ film: await filmPage(env, Number(id), now) });
+    case 'GET entries :id':
+      return async (member) => ({ entry: await ownViewing(env, member.id, id) });
+    case 'POST search':
+      return async () => {
+        const films = await searchFilms(env, await readBody(request));
+        await refreshOldest(env, now);
+        return { films };
+      };
+    case 'POST entries':
+      return async (member) => addViewing(env, member.id, await readBody(request), now);
+    case 'POST entries :id':
+      return async (member) => changeViewing(env, member.id, id, await readBody(request), now);
+    case 'POST entries :id delete':
+      return (member) => removeViewing(env, member.id, id);
   }
 }
 
@@ -26,11 +50,17 @@ async function route(request: Request, env: Env, now: number): Promise<Response>
     const response = await authRoute(env, request, pathname.slice('/api/auth/'.length), now);
     if (response) return response;
   }
-  const handler = memberRoute(env, request, pathname);
+  const handler = memberRoute(env, request, pathname, now);
   if (!handler) return Response.json({ error: 'Unknown address' }, { status: 404 });
   // The session is checked before anything of the request is read.
   const { member, headers } = await requireMember(env.DB, request, now);
-  return Response.json(await handler(member), { headers });
+  try {
+    return Response.json(await handler(member), { headers });
+  } catch (error) {
+    // A refusal still carries the renewed cookie, or the browser would forget the session early.
+    if (error instanceof Refused) return Response.json({ error: error.code }, { status: error.status, headers });
+    throw error;
+  }
 }
 
 /** Entry point of the API. Everything under /api/ comes here; the rest is served as static files. */
