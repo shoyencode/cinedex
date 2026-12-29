@@ -5,6 +5,7 @@ import {
 } from '@simplewebauthn/browser';
 import { useEffect, useState } from 'react';
 import { ApiError, post, sentence, sessionIsStale } from '../api';
+import { KeyIcon } from '../KeyIcon';
 
 /** /recover#token: the link the owner gives to a member who lost their device. */
 export function Recover({ onRecovered }: { onRecovered: (passkey: string) => Promise<void> }) {
@@ -49,11 +50,12 @@ export function Recover({ onRecovered }: { onRecovered: (passkey: string) => Pro
         </>
       ) : (
         <>
-          <p>
+          <p className="muted">
             Créez une clé d'accès sur cet appareil. Vous serez déconnecté partout ailleurs, et vous pourrez ensuite
             retirer vos anciennes clés.
           </p>
           <button type="button" onClick={create} disabled={busy || !browserSupportsWebAuthn()}>
+            <KeyIcon />
             {busy ? 'Création…' : "Créer une nouvelle clé d'accès"}
           </button>
           {!browserSupportsWebAuthn() && (
