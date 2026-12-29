@@ -42,6 +42,9 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
           {link && <CopyLink key={link} link={link} label="Lien d'invitation" />}
         </section>
       )}
+      <a href="/devices" aria-current={path === '/devices' ? 'page' : undefined}>
+        Mes appareils
+      </a>
       <a href="/about" aria-current={path === '/about' ? 'page' : undefined}>
         À propos
       </a>

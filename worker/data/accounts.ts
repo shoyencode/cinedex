@@ -4,17 +4,27 @@ export type Role = 'owner' | 'member';
 export type Member = { id: string; name: string; role: Role };
 export type Passkey = { credentialId: string; publicKey: string; counter: number; transports: string };
 
-export async function saveChallenge(db: D1Database, hash: string, now: number, expiresAt: number) {
+/** `memberId` names who the challenge adds a passkey to; null for sign-in and new accounts. */
+export async function saveChallenge(
+  db: D1Database,
+  hash: string,
+  now: number,
+  expiresAt: number,
+  memberId: string | null,
+) {
   await db.batch([
     db.prepare('DELETE FROM challenges WHERE expires_at <= ?').bind(now),
-    db.prepare('INSERT INTO challenges (challenge_hash, expires_at) VALUES (?, ?)').bind(hash, expiresAt),
+    db
+      .prepare('INSERT INTO challenges (challenge_hash, member_id, expires_at) VALUES (?, ?, ?)')
+      .bind(hash, memberId, expiresAt),
   ]);
 }
 
 /** A challenge answers once: it is deleted as it is read. */
-export async function takeChallenge(db: D1Database, hash: string, now: number) {
-  const sql = 'DELETE FROM challenges WHERE challenge_hash = ? AND expires_at > ? RETURNING challenge_hash';
-  return (await db.prepare(sql).bind(hash, now).first()) !== null;
+export async function takeChallenge(db: D1Database, hash: string, now: number, memberId: string | null) {
+  const sql = `DELETE FROM challenges WHERE challenge_hash = ? AND expires_at > ? AND member_id IS ?
+    RETURNING challenge_hash`;
+  return (await db.prepare(sql).bind(hash, now, memberId).first()) !== null;
 }
 
 export async function invitationIsOpen(db: D1Database, hash: string, now: number) {
@@ -25,10 +35,6 @@ export async function invitationIsOpen(db: D1Database, hash: string, now: number
 export async function createInvitation(db: D1Database, hash: string, createdBy: string, expiresAt: number) {
   const sql = "INSERT INTO invitations (token_hash, kind, created_by, expires_at) VALUES (?, 'join', ?, ?)";
   await db.prepare(sql).bind(hash, createdBy, expiresAt).run();
-}
-
-export async function ownerExists(db: D1Database) {
-  return (await db.prepare("SELECT 1 FROM members WHERE role = 'owner'").first()) !== null;
 }
 
 export async function codeWasUsed(db: D1Database, hash: string) {

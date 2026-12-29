@@ -4,8 +4,10 @@ import { ApiError, get, type Member } from './api';
 import { AccountButton, Navigation } from './Navigation';
 import { followLinks, navigate, screenKey, watchAddress } from './navigate';
 import { About } from './pages/About';
+import { Devices } from './pages/Devices';
 import { Diary } from './pages/Diary';
 import { Members, Profile } from './pages/Members';
+import { OldPasskeys, Recover } from './pages/Recover';
 import { Register } from './pages/Register';
 import { type LastSearch, Search } from './pages/Search';
 import { SignIn } from './pages/SignIn';
@@ -16,6 +18,7 @@ const titles: Record<string, string> = {
   search: 'Rechercher un film',
   members: 'Membres',
   about: 'À propos',
+  devices: 'Mes appareils',
   films: 'Ajouter au journal',
   entries: 'Modifier un visionnage',
 };
@@ -28,6 +31,8 @@ export function App() {
   const path = address.pathname;
   const [member, setMember] = useState<Session>(undefined);
   const [failed, setFailed] = useState(false);
+  // The passkey just created by a recovery, while the offer to remove the others stands; '' once they are removed.
+  const [recovered, setRecovered] = useState<string>();
 
   useEffect(() => watchAddress(window, () => setAddress({ pathname: location.pathname, hash: location.hash })), []);
   useEffect(() => followLinks(document, window), []);
@@ -47,19 +52,22 @@ export function App() {
 
   const signedIn = useCallback(async () => {
     await load();
+    setRecovered(undefined);
     navigate('/diary');
   }, [load]);
   const signedOut = useCallback(() => {
     setMember(null);
+    setRecovered(undefined);
     navigate('/');
   }, []);
 
-  const registering = path === '/join' || path === '/setup';
+  const registering = ['/join', '/setup', '/recover'].includes(path);
   // Every unknown address is the diary of a member, or the sign-in page of a visitor.
   const filmId = path.match(/^\/films\/(\d+)$/)?.[1];
   const entryId = path.match(/^\/entries\/([\w-]+)$/)?.[1];
   const memberId = path.match(/^\/members\/([\w-]+)$/)?.[1];
-  const known = ['/diary', '/search', '/members', '/about'].includes(path) || !!filmId || !!entryId || !!memberId;
+  const known =
+    ['/diary', '/search', '/members', '/about', '/devices'].includes(path) || !!filmId || !!entryId || !!memberId;
   useEffect(() => {
     if (member === null && !registering && path !== '/') navigate('/');
     if (member && !registering && !known) navigate('/diary');
@@ -85,6 +93,7 @@ export function App() {
         setMember((before) => {
           if (!before || before.id === now.id) return before;
           lastSearch.current = null;
+          setRecovered(undefined);
           return now;
         }),
       (failure) => {
@@ -107,6 +116,15 @@ export function App() {
     }
     if (member === undefined) return <p role="status">Chargement…</p>;
     if (!member) {
+      if (path === '/recover') {
+        const onRecovered = async (passkey: string) => {
+          setRecovered(passkey);
+          await load();
+          // Not if the person has gone to another screen while the key was created.
+          if (location.pathname === '/recover') navigate('/diary');
+        };
+        return <Recover key={screenKey(address)} onRecovered={onRecovered} />;
+      }
       return registering ? (
         <Register key={screenKey(address)} setup={path === '/setup'} onSignedIn={signedIn} />
       ) : (
@@ -117,7 +135,10 @@ export function App() {
       return (
         <>
           <h1>Vous êtes déjà connecté</h1>
-          <p>Ce lien n'a pas été utilisé. Pour créer un autre compte, déconnectez-vous d'abord.</p>
+          <p>
+            Ce lien n'a pas été utilisé. Pour {path === '/recover' ? 'récupérer' : 'créer'} un autre compte,
+            déconnectez-vous d'abord.
+          </p>
           <a href="/diary">Voir mon journal</a>
         </>
       );
@@ -126,10 +147,14 @@ export function App() {
       <>
         {path === '/search' && <Search last={lastSearch} onSessionChanged={load} />}
         {path === '/about' && <About />}
+        {path === '/devices' && <Devices member={member} onSessionChanged={load} />}
         {path === '/members' && <Members onSessionChanged={load} />}
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
         {filmId && <AddViewing key={path} filmId={filmId} onSessionChanged={load} />}
         {entryId && <ChangeViewing key={path} entryId={entryId} onSessionChanged={load} />}
+        {path === '/diary' && recovered !== undefined && (
+          <OldPasskeys keep={recovered} onDone={() => setRecovered('')} onSessionChanged={load} />
+        )}
         {path === '/diary' && <Diary onSessionChanged={load} />}
       </>
     );

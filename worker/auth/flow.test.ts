@@ -1,8 +1,13 @@
 import { isoBase64URL, isoCBOR } from '@simplewebauthn/server/helpers';
 import { expect, test } from 'vitest';
 import { respond } from '../api';
+import { createMember } from '../data/accounts';
+import { addPasskey, spendRecoveryLink } from '../data/devices';
 import { testDatabase } from '../test-db';
+import { answeredChallenge, newChallenge } from './challenge';
 import type { AuthEnv } from './env';
+import { openSession } from './session';
+import { hash } from './tokens';
 
 const origin = 'https://example.test';
 const code = 'a-long-invented-owner-code';
@@ -117,4 +122,110 @@ test('the owner sets up, invites a friend once, signs out and signs in again', a
   expect((await call('/api/me', undefined, back.cookie)).data).toMatchObject({ name: 'Friend' });
   // The same answer cannot be sent a second time.
   expect((await call('/api/auth/sign-in', { response })).status).toBe(400);
+});
+
+// The acceptance test of a used link only looks at the page: here the requests are sent to the server directly.
+test('the server refuses a second passkey from a used recovery link', async () => {
+  const { d1, rows } = testDatabase();
+  const env: AuthEnv = { DB: d1, RP_ID: 'example.test', ORIGINS: origin, OWNER_CODE: code };
+  async function call(path: string, body: object, cookie = '') {
+    const init = { method: 'POST', body: JSON.stringify(body), headers: { origin, cookie } };
+    const response = await respond(new Request(`${origin}${path}`, init), env);
+    const data = (await response.json()) as { challenge: string; token: string; error?: string };
+    return { status: response.status, data, cookie: response.headers.get('set-cookie')?.split(';')[0] ?? '' };
+  }
+  async function join(account: object) {
+    const passkey = await device();
+    const { data } = await call('/api/auth/register/options', account);
+    return call('/api/auth/register', { ...account, response: await passkey.create(data.challenge) });
+  }
+
+  const owner = await join({ code, name: 'Owner' });
+  const invitation = (await call('/api/auth/invitations', {}, owner.cookie)).data.token;
+  await join({ invitation, name: 'Friend' });
+  const memberId = String(rows("SELECT id FROM members WHERE role = 'member'")[0]?.id);
+  const { token } = (await call('/api/auth/recoveries', { memberId }, owner.cookie)).data;
+
+  // Two challenges taken while the link is open: the second is still unanswered once the link is used.
+  const first = (await call('/api/auth/recover/options', { token })).data.challenge;
+  const second = (await call('/api/auth/recover/options', { token })).data.challenge;
+  const used = await call('/api/auth/recover', { token, response: await (await device()).create(first) });
+  expect(used.status).toBe(200);
+
+  const again = await call('/api/auth/recover', { token, response: await (await device()).create(second) });
+  expect(again.status).toBe(410);
+  expect(again.cookie).toBe('');
+  expect((await call('/api/auth/recover/options', { token })).status).toBe(410);
+  expect(rows(`SELECT 1 FROM passkeys WHERE member_id = '${memberId}'`)).toHaveLength(2);
+  // Both requests may also pass the first check at the same moment: the write itself refuses the second.
+  const late = { credentialId: 'late', publicKey: 'key', counter: 0, transports: '' };
+  const tokenHash = await hash(token);
+  expect(await spendRecoveryLink(d1, memberId, late, tokenHash, Date.now())).toBe(false);
+  expect(rows(`SELECT 1 FROM sessions WHERE member_id = '${memberId}'`)).toHaveLength(1);
+});
+
+test('a challenge to add a passkey serves only the member who asked for it', async () => {
+  const { d1 } = testDatabase();
+  const env: AuthEnv = { DB: d1, RP_ID: 'example.test', ORIGINS: origin };
+  const now = Date.now();
+  await createMember(
+    d1,
+    { id: 'a', name: 'A', role: 'member' },
+    { credentialId: 'a', publicKey: 'k', counter: 0, transports: '' },
+    now,
+  );
+  const challenge = await newChallenge(env.DB, now, 'a');
+  const response = { response: { clientDataJSON: base64(bytes(JSON.stringify({ challenge }))) } };
+  await expect(answeredChallenge(d1, response, now)).rejects.toMatchObject({ code: 'passkey' });
+  await expect(answeredChallenge(d1, response, now, 'b')).rejects.toMatchObject({ code: 'passkey' });
+  expect(await answeredChallenge(d1, response, now, 'a')).toBe(challenge);
+});
+
+test('removing the old passkeys after a recovery also ends the other sessions', async () => {
+  const { d1, rows } = testDatabase();
+  const env: AuthEnv = { DB: d1, RP_ID: 'example.test', ORIGINS: origin };
+  const now = Date.now();
+  const key = (credentialId: string) => ({ credentialId, publicKey: 'k', counter: 0, transports: '' });
+  await createMember(d1, { id: 'a', name: 'A', role: 'member' }, key('old'), now);
+  await addPasskey(d1, 'a', key('new'), now);
+  const session = async () => (await openSession(d1, 'a', now)).split(';')[0] ?? '';
+  const mine = await session();
+  // Signed in with the lost phone after the recovery, before the old passkeys were removed.
+  const theirs = await session();
+  const request = (cookie: string) =>
+    new Request(`${origin}/api/auth/passkeys/remove-others`, {
+      method: 'POST',
+      body: JSON.stringify({ id: 'new' }),
+      headers: { origin, cookie },
+    });
+
+  expect((await respond(request(mine), env)).status).toBe(200);
+  expect(rows('SELECT credential_id FROM passkeys')).toEqual([{ credential_id: 'new' }]);
+  expect(rows('SELECT 1 FROM sessions')).toHaveLength(1);
+  expect((await respond(request(theirs), env)).status).toBe(401);
+});
+
+test('removing the old passkeys is refused when the one to keep is not theirs', async () => {
+  const { d1, rows } = testDatabase();
+  const env: AuthEnv = { DB: d1, RP_ID: 'example.test', ORIGINS: origin };
+  const now = Date.now();
+  const key = (credentialId: string) => ({ credentialId, publicKey: 'k', counter: 0, transports: '' });
+  await createMember(d1, { id: 'a', name: 'A', role: 'member' }, key('old'), now);
+  const cookie = (await openSession(d1, 'a', now)).split(';')[0] ?? '';
+  await openSession(d1, 'a', now);
+  const remove = (id: string) =>
+    respond(
+      new Request(`${origin}/api/auth/passkeys/remove-others`, {
+        method: 'POST',
+        body: JSON.stringify({ id }),
+        headers: { origin, cookie },
+      }),
+      env,
+    );
+
+  expect((await remove('removed-meanwhile')).status).toBe(404);
+  expect(rows('SELECT 1 FROM passkeys')).toHaveLength(1);
+  expect(rows('SELECT 1 FROM sessions')).toHaveLength(2);
+  // With nothing else to remove, keeping one's own passkey still succeeds.
+  expect((await remove('old')).status).toBe(200);
 });

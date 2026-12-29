@@ -248,6 +248,22 @@ button:disabled {
   margin-top: calc(var(--space) / 2);
 }
 
+.devices {
+  padding: 0;
+  list-style: none;
+}
+
+.devices li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  padding: calc(var(--space) / 2) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
 .members a {
   display: inline-flex;
   align-items: center;

@@ -43,6 +43,11 @@ export async function currentSession(
   return { member, renewed: cookie(token, sessionLife) };
 }
 
+/** How the database knows the session of this request. */
+export function sessionHash(request: Request) {
+  return hash(read(request) ?? '');
+}
+
 /** Revokes the session and returns the cookie that removes it from the browser. */
 export async function closeSession(db: D1Database, request: Request) {
   const token = read(request);
