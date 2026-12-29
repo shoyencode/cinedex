@@ -1,4 +1,5 @@
 import { requireMember } from './auth/access';
+import { exportAccount } from './auth/account';
 import { Refused } from './auth/refused';
 import { authRoute, checkOrigin, readBody } from './auth/routes';
 import type { Member } from './data/accounts';
@@ -18,6 +19,8 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
   switch (address) {
     case 'GET me':
       return (member) => member;
+    case 'GET export':
+      return (member) => exportAccount(env.DB, member.id);
     case 'GET passkeys':
       return async (member) => ({ passkeys: await listPasskeys(env.DB, member.id) });
     case 'GET diary':

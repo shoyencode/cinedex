@@ -1,0 +1,34 @@
+/** What cinedex keeps about its members: to keep in step with docs/SECURITY.md. */
+export function Privacy() {
+  return (
+    <>
+      <h1>Confidentialité</h1>
+      <h2>Ce que cinedex garde</h2>
+      <p>
+        Votre nom affiché, la partie publique de vos clés d'accès, vos visionnages, vos notes et vos critiques. Un
+        cookie vous garde connecté. Ni adresse e-mail, ni vrai nom, ni date de naissance, ni adresse IP, ni mesure
+        d'audience.
+      </p>
+      <h2>Qui le voit</h2>
+      <p>
+        Les membres connectés voient votre nom, votre journal, vos notes et vos critiques. La personne qui héberge
+        cinedex a accès à la base de données, chez Cloudflare.
+      </p>
+      <p>
+        Les affiches sont chargées directement depuis TMDB, qui voit l'adresse IP de votre appareil. Le texte de vos
+        recherches lui est transmis sans votre nom.
+      </p>
+      <h2>Vos droits</h2>
+      <p>
+        Sur la page <a href="/data">Mes données</a>, vous pouvez télécharger une copie de vos données ou supprimer votre
+        compte.
+      </p>
+      <h2>Après une suppression</h2>
+      <p>
+        Le compte et le journal sont supprimés aussitôt. Les sauvegardes de la base de données gardent encore les
+        données supprimées pendant 7 jours, puis elles disparaissent. Les fiches des films restent : elles ne disent
+        rien de vous.
+      </p>
+    </>
+  );
+}

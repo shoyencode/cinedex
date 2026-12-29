@@ -45,6 +45,12 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
       <a href="/devices" aria-current={path === '/devices' ? 'page' : undefined}>
         Mes appareils
       </a>
+      <a href="/data" aria-current={path === '/data' ? 'page' : undefined}>
+        Mes données
+      </a>
+      <a href="/privacy" aria-current={path === '/privacy' ? 'page' : undefined}>
+        Confidentialité
+      </a>
       <a href="/about" aria-current={path === '/about' ? 'page' : undefined}>
         À propos
       </a>

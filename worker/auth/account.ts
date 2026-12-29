@@ -1,0 +1,37 @@
+// A member's right to their data: take a copy of it, or erase it. Both only ever concern who is signed in.
+import { deleteMember, memberRows } from '../data/account';
+import type { Member } from '../data/accounts';
+import { Refused } from './refused';
+
+const date = (time: number | null) => (time === null ? null : new Date(time).toISOString());
+
+/** What the member downloads. Public passkey data only, and nothing that would let somebody sign in. */
+export async function exportAccount(db: D1Database, memberId: string) {
+  const { profile, passkeys, sessions, links, diary } = await memberRows(db, memberId);
+  return {
+    profile: profile && { ...profile, createdAt: date(profile.createdAt) },
+    passkeys: passkeys.map((passkey) => ({ ...passkey, createdAt: date(passkey.createdAt) })),
+    sessions: sessions.map((session) => ({ expiresAt: date(session.expiresAt) })),
+    invitationAndRecoveryLinks: links.map((link) => ({
+      kind: link.kind,
+      madeByYou: !!link.madeByYou,
+      expiresAt: date(link.expiresAt),
+      usedAt: date(link.usedAt),
+    })),
+    diary: diary.map((entry) => ({
+      ...entry,
+      rating: entry.rating === null ? null : entry.rating / 2,
+      createdAt: date(entry.createdAt),
+      reviewUpdatedAt: date(entry.reviewUpdatedAt),
+    })),
+  };
+}
+
+/**
+ * Deletes the signed-in member. The request names the account the page was showing: if another tab has since
+ * signed in someone else, that other account is left alone.
+ */
+export async function deleteAccount(db: D1Database, member: Member, body: Record<string, unknown>) {
+  if (body.memberId !== member.id) throw new Refused(403, 'other-account');
+  if (!(await deleteMember(db, member.id))) throw new Refused(409, 'owner-has-members');
+}

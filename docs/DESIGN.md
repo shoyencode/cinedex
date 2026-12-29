@@ -6,8 +6,6 @@ Drawings of every screen and state: <https://claude.ai/artifact/2Tw1XvsYLPQnCBD4
 
 **This file only changes with the owner's approval.** `.github/CODEOWNERS` makes the gate wait for it.
 
-The screens on `main` do not have this look yet.
-
 ## Principles
 
 - Phone first (390 px wide), then large screens.
@@ -50,7 +48,7 @@ The screens on `main` do not have this look yet.
 - **Buttons.** Main: amber pill, 52 px high. Secondary: transparent with `--border`. In a list of viewings: 44 px. One main button per screen.
 - **Navigation, phone.** Bottom bar: Journal, a round amber "+" (name: "Ajouter un film"), Membres. The current screen is marked with `aria-current="page"`.
 - **Navigation, large screen** (from 60rem). Left column 264 px: "cinedex", "Ajouter un film", Journal, Membres, then the account.
-- **Account.** "Inviter un ami" (owner only), "Mes appareils", "À propos", "Se déconnecter". On a phone it is a section at the bottom of the diary, always in the page, and the round account button in the header jumps to it. It is not a menu that opens: its buttons must be found without opening anything.
+- **Account.** "Inviter un ami" (owner only), "Mes appareils", "Mes données", "Confidentialité", "À propos", "Se déconnecter". On a phone it is a section at the bottom of the diary, always in the page, and the round account button in the header jumps to it. It is not a menu that opens: its buttons must be found without opening anything.
 - **Friends.** Above the diary, one round initial per member, linking to their profile.
 - **A viewing.** One item of the list "Films vus": poster, title, "Vu le 12 décembre 2026", stars with "4,5 / 5" (or "Sans note"), review, then "Modifier" and "Supprimer" on one's own diary only. The latest one sits in a card with a larger poster. Two columns on a large screen.
 - **Search.** Field "Titre du film" and button "Rechercher". Results in the list "Résultats": two columns of posters on a phone, five on a large screen. The whole item leads to the form, and its name contains "Ajouter au journal".
@@ -66,8 +64,6 @@ Five stars in half steps, from 0.5 to 5, or no note.
 - A half star is narrower than a finger, so two round buttons of 48 px flank the stars: "Baisser d'une demi-étoile" and "Monter d'une demi-étoile". They reach every value without aiming.
 - The value is also written as text, and announced when it changes.
 - Where a note is only shown, the stars are hidden from screen readers and the text "4,5 / 5" says it.
-
-The acceptance tests still type the note in a text field and send wrong values such as 5.5. The mission that builds the stars changes those tests first, in its own pull request.
 
 ## States
 
