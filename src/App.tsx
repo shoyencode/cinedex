@@ -171,7 +171,8 @@ export function App() {
 
   if (failed || !member || registering) return <main tabIndex={-1}>{screen()}</main>;
   const account = path === '/diary' || path === '/members';
-  const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary'];
+  const text = ['/about', '/devices', '/data', '/privacy'].includes(path);
+  const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary', text && 'on-text'];
   return (
     // Another member starts with their own screens: nothing of the previous one stays.
     <div key={member.id} className={classes.filter(Boolean).join(' ')}>

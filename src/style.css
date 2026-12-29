@@ -82,6 +82,9 @@
   --round: 3rem;
   --bar: 5.25rem;
   --rail: 16.5rem;
+  /* On a large screen: the name and the three screens, at the top of the left column. */
+  --rail-head: 17.5rem;
+  --column: 44rem;
   --thumbnail: 6rem;
   --shadow: 0 1.25rem 3.125rem rgb(0 0 0 / 60%);
   --stars-width: min(14.375rem, 100vw - 9.5rem);
@@ -800,7 +803,7 @@ button.round {
   .shell {
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
+    grid-template-rows: var(--rail-head) 1fr;
     min-height: 100vh;
     padding-bottom: 0;
   }
@@ -809,13 +812,17 @@ button.round {
     grid-area: 1 / 2 / 3 / 3;
     box-sizing: border-box;
     width: 100%;
+    max-width: none;
     margin: 0;
     border-left: 1px solid var(--line);
   }
 
   .bar {
     position: static;
-    grid-area: 1 / 1;
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: start;
+    box-sizing: border-box;
+    height: var(--rail-head);
     padding: var(--margin) var(--space) 0;
     border: 0;
   }
@@ -861,9 +868,7 @@ button.round {
   .shell .account {
     display: flex;
     grid-area: 2 / 1;
-    /* At the bottom of the window however long the screen is. */
-    position: sticky;
-    bottom: 0;
+    box-sizing: border-box;
     align-self: end;
     margin: 0;
     padding: var(--space);
@@ -893,7 +898,35 @@ button.round {
   }
 
   .films {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+
+  .entries {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
+    align-items: start;
+    column-gap: var(--margin);
+  }
+
+  .members {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--space);
+    padding: 0;
+    list-style: none;
+  }
+
+  .members a {
+    display: flex;
+    padding: var(--space);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+
+  /* Screens of text and forms: a readable column, in the middle of the room left. */
+  .on-text main {
+    padding-inline: max(var(--margin), (100% - var(--column)) / 2);
   }
 
   .search-head .back,
@@ -904,6 +937,7 @@ button.round {
   .viewing {
     display: flex;
     align-items: flex-start;
+    justify-content: center;
     gap: 3.5rem;
   }
 
@@ -941,5 +975,41 @@ button.round {
     align-items: center;
     justify-content: center;
     min-height: var(--target);
+  }
+}
+
+/* A large screen with enough height: the menu, the account and the search field stay while the screen scrolls. */
+@media (min-width: 60rem) and (min-height: 30rem) {
+  html:has(.search-top) {
+    scroll-padding-top: 12rem;
+  }
+
+  .bar {
+    position: sticky;
+    top: 0;
+  }
+
+  /* Under the menu, down to the bottom of the window: in a short window, the account scrolls on its own. */
+  .shell .account {
+    position: sticky;
+    top: var(--rail-head);
+    align-self: start;
+    height: calc(100dvh - var(--rail-head));
+    overflow-y: auto;
+  }
+
+  .account > :first-child {
+    margin-top: auto;
+  }
+
+  .search-top {
+    /* The margin under the field belongs to the block, so the films pass under it, not against the field. */
+    display: flow-root;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin-top: calc(-1 * var(--margin));
+    padding-top: var(--margin);
+    background: var(--background);
   }
 }
