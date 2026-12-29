@@ -18,6 +18,7 @@ const titles: Record<string, string> = {
   search: 'Rechercher un film',
   members: 'Membres',
   about: 'À propos',
+  devices: 'Mes appareils',
   films: 'Ajouter au journal',
   entries: 'Modifier un visionnage',
 };
@@ -91,6 +92,7 @@ export function App() {
         setMember((before) => {
           if (!before || before.id === now.id) return before;
           lastSearch.current = null;
+          setRecovered('');
           return now;
         }),
       (failure) => {
@@ -132,7 +134,10 @@ export function App() {
       return (
         <>
           <h1>Vous êtes déjà connecté</h1>
-          <p>Ce lien n'a pas été utilisé. Pour créer un autre compte, déconnectez-vous d'abord.</p>
+          <p>
+            Ce lien n'a pas été utilisé. Pour {path === '/recover' ? 'récupérer' : 'créer'} un autre compte,
+            déconnectez-vous d'abord.
+          </p>
           <a href="/diary">Voir mon journal</a>
         </>
       );
