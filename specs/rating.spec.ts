@@ -70,9 +70,8 @@ test('A member sets and saves a rating with the keyboard alone', async ({ page }
   await join(page);
   await openNewViewing(page, lighthouse);
   await expectRating(page, 'Sans note');
-  await page.getByLabel('Date de visionnage').focus();
-  // A date field takes several presses of Tab before the focus leaves it.
-  for (let press = 0; press < 8; press += 1) {
+  // From the top of the page, wherever the form puts them. A date field takes several presses of Tab.
+  for (let press = 0; press < 30; press += 1) {
     if (
       await stars(page)
         .evaluate((input) => input === document.activeElement)
