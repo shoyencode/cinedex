@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { lighthouse, logViewing } from './films';
+import { lighthouse, logViewing, results } from './films';
 import { join } from './members';
 import { expect, test } from './support';
 
@@ -122,7 +122,11 @@ test('Every screen of a member has a link that leads elsewhere', async ({ page }
   await page.goto('/search');
   await page.getByLabel('Titre du film').fill(lighthouse);
   await page.getByLabel('Titre du film').press('Enter');
-  const add = await page.getByRole('link', { name: /Ajouter au journal/ }).getAttribute('href');
+  // Among the results only: other lists of films may be on this screen.
+  const add = await results(page)
+    .getByRole('link', { name: /Ajouter au journal/ })
+    .first()
+    .getAttribute('href');
 
   const screens = ['/diary', '/search', '/members', '/about', '/devices', '/data', '/privacy', '/join#dev-member'];
   for (const screen of [...screens, edit, profile, add]) {

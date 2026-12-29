@@ -2,6 +2,7 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- 2026-12-29: the popular films are TMDB's trending films of the week, without adult ones, as its "popular" list holds more oddities. One list for all members is kept 6 hours in the Worker's memory: no table, and few calls. To change it, `popularTmdb` in `worker/tmdb.ts` and `popularFilms` in `worker/search.ts`.
 - 2026-12-29: removing a passkey ends the member's other sessions, or a lost phone would stay signed in for 90 days. To go back, `removePasskey` in `worker/data/devices.ts`.
 - 2026-12-29: cinedex installs from its web manifest with no service worker: nothing works offline, and no cache can show an old version or keep a member's data after sign-out. To go further, a later issue.
 - 2026-12-29: a new `OWNER_CODE` ends the owner's other sessions, as a recovery link does for a member: the safest reading where issue #6 does not say. To go back, `recoverOwner` in `worker/data/devices.ts`.

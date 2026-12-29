@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Env } from './env';
-import { searchFilms } from './search';
+import { popularFilms, popularLife, searchFilms } from './search';
 
 const token = 'invented-token';
 const env = { TMDB_API_READ_TOKEN: token } as Env;
@@ -58,4 +58,22 @@ test('serves invented films without calling TMDB, ignoring accents', async () =>
 test('refuses an empty or too long search', async () => {
   for (const query of ['  ', 'a'.repeat(101), 3])
     await expect(searchFilms(env, { query })).rejects.toMatchObject(refusal(400, 'query'));
+});
+
+test('asks TMDB for the popular films once for a few hours, without the adult ones', async () => {
+  const results = [
+    { id: 7, title: 'Invented', adult: false },
+    { id: 8, title: 'Left out', adult: true },
+  ];
+  const fetch = tmdbAnswers(() => Response.json({ results }));
+  const shown = [{ id: 7, title: 'Invented', year: null, poster: null }];
+  // A failure is not kept: the next request asks again.
+  fetch.mockRejectedValueOnce(new Error('down'));
+  await expect(popularFilms(env, 0)).rejects.toMatchObject(refusal(502, 'tmdb'));
+  expect(await popularFilms(env, 0)).toEqual(shown);
+  expect(await popularFilms(env, popularLife - 1)).toEqual(shown);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(String(fetch.mock.calls[1]?.[0])).toBe('https://api.themoviedb.org/3/trending/movie/week?language=fr-FR');
+  await popularFilms(env, popularLife);
+  expect(fetch).toHaveBeenCalledTimes(3);
 });
