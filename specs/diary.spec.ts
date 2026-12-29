@@ -9,7 +9,7 @@ import {
   submitViewing,
 } from './films';
 import { join } from './members';
-import { checkAccessibility, expect, test } from './support';
+import { checkAccessibility, expect, sendRating, test } from './support';
 
 test('A member dates a film, rates it in half stars and writes a review in the diary', async ({ page }) => {
   await join(page);
@@ -25,11 +25,14 @@ test('A member dates a film, rates it in half stars and writes a review in the d
 
 test('A rating outside 0.5 to 5 is refused with a message that says what to do', async ({ page }) => {
   await join(page);
-  await submitViewing(page, lighthouse, { date: '2026-03-12', rating: '5.5' });
+  await sendRating(page, '5.5');
+  await submitViewing(page, lighthouse, { date: '2026-03-12', rating: '4' });
   await expect(page.getByRole('alert')).toContainText('Choisissez une note entre 0,5 et 5');
 
-  await page.getByLabel(/^Note/).fill('0');
+  await sendRating(page, '0');
+  const answer = page.waitForResponse((response) => response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
+  expect((await answer).status()).toBe(400);
   await expect(page.getByRole('alert')).toContainText('Choisissez une note entre 0,5 et 5');
 
   await page.goto('/diary');
@@ -57,7 +60,8 @@ test('The diary page is accessible', async ({ page }) => {
 
 test('A rating that is not a whole half star, such as 3.7, is refused', async ({ page }) => {
   await join(page);
-  await submitViewing(page, lighthouse, { date: '2026-03-12', rating: '3.7' });
+  await sendRating(page, '3.7');
+  await submitViewing(page, lighthouse, { date: '2026-03-12', rating: '4' });
   await expect(page.getByRole('alert')).toContainText('Choisissez une note');
 
   await page.goto('/diary');

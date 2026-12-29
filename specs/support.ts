@@ -47,4 +47,16 @@ export async function cutData(page: Page) {
   );
 }
 
+/**
+ * From now on what the viewing form saves leaves with this rating. The stars cannot enter a wrong one, and the
+ * server must still refuse it.
+ */
+export async function sendRating(page: Page, rating: string) {
+  await page.route('**/api/entries**', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') return route.continue();
+    await route.continue({ postData: { ...request.postDataJSON(), rating } });
+  });
+}
+
 export { expect };
