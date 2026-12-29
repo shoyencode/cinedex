@@ -1,8 +1,10 @@
 import { createInvitation } from '../data/accounts';
+import { deviceRoute } from './devices';
 import type { AuthEnv } from './env';
+import { openRecovery, recover, recoveryOptions } from './recovery';
 import { Refused } from './refused';
 import { findGrant, register, registrationOptions } from './registration';
-import { closeSession, currentSession, openSession } from './session';
+import { closeSession, currentSession, openSession, sessionHash } from './session';
 import { signIn, signInOptions } from './sign-in';
 import { hash, newToken } from './tokens';
 
@@ -34,14 +36,20 @@ function signedIn(cookie: string) {
 export async function authRoute(env: AuthEnv, request: Request, route: string, now: number): Promise<Response | null> {
   if (request.method !== 'POST') return null;
   if (route === 'sign-out') return signedIn(await closeSession(env.DB, request));
-  if (route === 'invitations') {
+  if (route === 'invitations' || route === 'recoveries' || route.startsWith('passkeys')) {
+    // The session is checked before anything of the request is read.
     const session = await currentSession(env.DB, request, now);
     if (!session) throw new Refused(401, 'signed-out');
+    // The session may just have been renewed: the browser must get the new cookie.
+    const headers: Record<string, string> = session.renewed ? { 'set-cookie': session.renewed } : {};
+    if (route !== 'invitations') {
+      const current = await sessionHash(request);
+      const answer = await deviceRoute(env, session.member, current, route, await readBody(request), now);
+      return answer && Response.json(answer, { headers });
+    }
     if (session.member.role !== 'owner') throw new Refused(403, 'owner-only');
     const token = newToken();
     await createInvitation(env.DB, await hash(token), session.member.id, now + invitationLife);
-    // The session may just have been renewed: the browser must get the new cookie.
-    const headers: Record<string, string> = session.renewed ? { 'set-cookie': session.renewed } : {};
     return Response.json({ token }, { headers });
   }
   const body = await readBody(request);
@@ -55,6 +63,13 @@ export async function authRoute(env: AuthEnv, request: Request, route: string, n
       const member = await register(env, body, now);
       return signedIn(await openSession(env.DB, member.id, now));
     }
+    case 'recovery':
+      await openRecovery(env, body, now);
+      return Response.json({});
+    case 'recover/options':
+      return Response.json(await recoveryOptions(env, body, now));
+    case 'recover':
+      return signedIn(await openSession(env.DB, await recover(env, body, now), now));
     case 'sign-in/options':
       return Response.json(await signInOptions(env, now));
     case 'sign-in':

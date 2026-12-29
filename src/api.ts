@@ -50,6 +50,9 @@ const sentences: Record<string, string> = {
   'film-unknown': "Ce film n'existe pas. Revenez à la recherche.",
   'entry-unknown': "Ce visionnage n'existe plus. Revenez à votre journal.",
   'member-unknown': "Ce membre n'existe pas.",
+  recovery: "Ce lien n'est plus valable. Demandez un nouveau lien de récupération.",
+  'last-passkey': 'Vous ne pouvez pas retirer votre dernière clé d’accès.',
+  'passkey-unknown': 'Cette clé d’accès n’existe plus. Rechargez la page.',
   passkey: "La clé d'accès n'a pas été acceptée. Réessayez.",
 };
 

@@ -77,6 +77,9 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
           <CopyLink link={location.href} label="Lien à ouvrir" />
         </div>
       )}
+      {setup && (
+        <p>Si le compte propriétaire existe déjà, un nouveau code lui ajoute une clé. Son nom ne change pas.</p>
+      )}
       <form className="stack" onSubmit={submit}>
         {setup && (
           <label>
