@@ -1,8 +1,10 @@
 import { type FormEvent, useState } from 'react';
 import { type Entry, type Film, post, sentence, sessionIsStale } from '../api';
+import { BackLink } from '../BackLink';
 import { Loading } from '../Loading';
 import { navigate } from '../navigate';
 import { Poster } from '../Poster';
+import { StarRating } from '../StarRating';
 import { useLoad } from '../useLoad';
 
 type FormProps = { film: Film; entry?: Entry; onSessionChanged: () => void };
@@ -15,7 +17,7 @@ function today() {
 /** Adds a viewing of a film to the diary, or changes one. */
 function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
   const [watchedOn, setWatchedOn] = useState(entry ? (entry.watchedOn ?? '') : today());
-  const [rating, setRating] = useState(entry?.rating?.toLocaleString('fr-FR') ?? '');
+  const [rating, setRating] = useState(entry?.rating ?? 0);
   const [review, setReview] = useState(entry?.review ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,7 +29,7 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
     try {
       const address = entry ? `/api/entries/${entry.id}` : '/api/entries';
       const from = location.pathname;
-      await post(address, { filmId: film.id, watchedOn, rating, review });
+      await post(address, { filmId: film.id, watchedOn, rating: rating ? String(rating) : '', review });
       // Not if the person has gone to another screen while it saved.
       if (location.pathname === from) navigate('/diary');
     } catch (failure) {
@@ -38,34 +40,44 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
   }
 
   return (
-    <>
-      <h1>{film.title}</h1>
-      <div className="film">
+    <div className="viewing">
+      <div className="cover">
+        {film.poster && <img className="backdrop" src={film.poster} alt="" />}
         <Poster address={film.poster} />
-        <p>{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
+        {entry ? (
+          <BackLink href="/diary" label="Retour à mon journal" />
+        ) : (
+          <BackLink href="/search" label="Retour à la recherche" />
+        )}
       </div>
-      <form className="stack" onSubmit={save}>
-        <label>
-          Date de visionnage
-          <input type="date" required max={today()} value={watchedOn} onChange={(e) => setWatchedOn(e.target.value)} />
-        </label>
-        <label>
-          Note de 0,5 à 5, par demi-étoile (facultative)
-          <input inputMode="decimal" value={rating} onChange={(e) => setRating(e.target.value)} />
-        </label>
-        <label>
-          Critique
-          <textarea rows={6} maxLength={5000} value={review} onChange={(e) => setReview(e.target.value)} />
-        </label>
-        <button type="submit" disabled={busy}>
-          Enregistrer
-        </button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      <p>
-        <a href="/diary">Retour à mon journal</a>
-      </p>
-    </>
+      <div>
+        <div className="title">
+          <h1>{film.title}</h1>
+          <p className="muted">{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
+        </div>
+        <form className="stack" onSubmit={save}>
+          <StarRating value={rating} onChange={setRating} />
+          <label>
+            Date de visionnage
+            <input
+              type="date"
+              required
+              max={today()}
+              value={watchedOn}
+              onChange={(e) => setWatchedOn(e.target.value)}
+            />
+          </label>
+          <label>
+            Critique
+            <textarea rows={4} maxLength={5000} value={review} onChange={(e) => setReview(e.target.value)} />
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <button type="submit" disabled={busy}>
+            Enregistrer
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
 
