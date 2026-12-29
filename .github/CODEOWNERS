@@ -21,3 +21,11 @@
 
 # A change to the look waits for the owner's approval.
 /docs/DESIGN.md @shoyencode
+
+# A change to these sensitive files waits for the owner's approval.
+# The setup page, the calls to TMDB, the accounts in the database, and what the product is.
+/src/pages/Register.tsx @shoyencode
+/worker/tmdb.ts @shoyencode
+/worker/data/accounts.ts @shoyencode
+/worker/data/account.ts @shoyencode
+/docs/PRODUCT.md @shoyencode
