@@ -455,6 +455,7 @@ button:disabled {
     box-sizing: border-box;
     width: 100%;
     margin: 0;
+    border-left: 1px solid var(--line);
   }
 
   .bar {
@@ -462,7 +463,6 @@ button:disabled {
     grid-area: 1 / 1;
     padding: var(--margin) var(--space) 0;
     border: 0;
-    border-right: 1px solid var(--line);
   }
 
   .bar .brand {
@@ -506,10 +506,12 @@ button:disabled {
   .shell .account {
     display: flex;
     grid-area: 2 / 1;
-    justify-content: flex-end;
+    /* At the bottom of the window however long the screen is. */
+    position: sticky;
+    bottom: 0;
+    align-self: end;
     margin: 0;
     padding: var(--space);
-    border-right: 1px solid var(--line);
   }
 
   /* The drawing keeps only the button of the invitation here. */

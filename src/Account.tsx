@@ -31,7 +31,7 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
     });
 
   return (
-    <div className="account" id="account">
+    <div className="account" id="account" tabIndex={-1}>
       {member.role === 'owner' && (
         <section>
           <h2>Inviter un ami</h2>
