@@ -19,8 +19,10 @@ export async function privateServer() {
     .filter(([, binding]) => binding.type === 'text')
     .map(([name, binding]) => [name, binding.value]);
 
+  const printed: string[] = [];
   const options = (secrets: Record<string, string>) =>
     convertV4MiniflareOptions({
+      handleStructuredLogs: ({ message }) => printed.push(message),
       modules: true,
       scriptPath: `${output}/bundle/${built.manifest.mainModule}`,
       compatibilityDate: built.compatibilityDate,
@@ -80,7 +82,10 @@ export async function privateServer() {
     expect((await rows(sql, time)).length, 'recovery links in the database').toBeGreaterThan(0);
   }
 
-  return { serve, setOwnerCode, rows, datePasskey, ageRecoveryLinks };
+  /** What the application printed: its logs. */
+  const logs = () => printed.join('\n');
+
+  return { serve, setOwnerCode, rows, datePasskey, ageRecoveryLinks, logs };
 }
 
 /** The tables and indexes that the migrations end with, one statement each. */
