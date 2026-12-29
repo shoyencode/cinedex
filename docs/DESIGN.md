@@ -1,7 +1,93 @@
 # Design
 
-- Phone first, then large screens.
-- Colors, spacing and sizes: the variables of `src/style.css`. A new value goes there, never in a component.
+The look is "Salle obscure": a dark cinema, posters first, amber for what can be done. The owner chose it, with ratings on stars.
+
+Drawings of every screen and state: <https://claude.ai/artifact/2Tw1XvsYLPQnCBD475ZAxE>, page "Salle obscure". The canvas is private to the owner, so this file must be enough to build from. The page "B (non retenue)" is not to be built.
+
+**This file only changes with the owner's approval.** `.github/CODEOWNERS` makes the gate wait for it.
+
+The screens on `main` do not have this look yet.
+
+## Principles
+
+- Phone first (390 px wide), then large screens.
+- Posters in the foreground: a screen about films shows them large.
 - Dark theme only, whatever the setting of the device.
-- Every screen handles three states: empty, loading, failed. An error says what to do.
-- Accessibility: AA contrast, touch targets of 24 px or more, visible focus, reduced motion when the device asks for it.
+- Interface in French, in plain words. Acceptance tests rely on names and headings: keep them.
+- Colours, spacing and sizes are variables of `src/style.css`. A new value goes there, never in a component.
+
+## Colours
+
+| Variable | Value | Use |
+|---|---|---|
+| `--background` | `#0b0a0c` | Page |
+| `--surface` | `#18161b` | Cards, fields, round buttons |
+| `--surface-raised` | `#221f26` | Loading placeholders |
+| `--line` | `#26232a` | Separators only: too faint to outline a control |
+| `--border` | `#77707c` | Outline of fields and secondary buttons (3.7:1 or more) |
+| `--text` | `#f6f1e9` | Text (15:1 or more) |
+| `--muted` | `#b5ada3` | Dates, hints (8:1 or more) |
+| `--accent` | `#f5b83d` | Main action, links, stars, focus (10:1 or more) |
+| `--on-accent` | `#16110a` | Text on amber (10.5:1) |
+| `--error` | `#ff9d8a` | Outline of an error |
+| `--error-surface` | `#2a1513` | Background of an error, with `--text` on it |
+
+## Type
+
+- Titles, film names, reviews (in italics) and the "cinedex" name: **Instrument Serif**.
+- Everything else: **Inter**, 400, 500 and 600.
+- Both are under the SIL Open Font License. cinedex serves the files itself: no request to a font service, which would learn each member's IP address. Fall back to Georgia and the system font.
+- Sizes on a phone: screen title 2.4rem, section or film title 1.5 to 1.75rem, body 0.95rem, fields 1rem (smaller makes iOS zoom), details 0.8rem.
+
+## Space and shape
+
+- Steps of 4 px. Side margin of a screen: 20 px on a phone, 40 px on a large screen. Between blocks: 16 px.
+- Radius: pill for buttons and the search field, 22 px for cards, 16 px for fields, 14 px for posters.
+- Posters keep a 2:3 ratio.
+
+## Components
+
+- **Buttons.** Main: amber pill, 52 px high. Secondary: transparent with `--border`. In a list of viewings: 44 px. One main button per screen.
+- **Navigation, phone.** Bottom bar: Journal, a round amber "+" (name: "Ajouter un film"), Membres. The current screen is marked with `aria-current="page"`.
+- **Navigation, large screen** (from 60rem). Left column 264 px: "cinedex", "Ajouter un film", Journal, Membres, then the account.
+- **Account.** "Inviter un ami" (owner only), "Mes appareils", "À propos", "Se déconnecter". On a phone it is a section at the bottom of the diary, always in the page, and the round account button in the header jumps to it. It is not a menu that opens: its buttons must be found without opening anything.
+- **Friends.** Above the diary, one round initial per member, linking to their profile.
+- **A viewing.** One item of the list "Films vus": poster, title, "Vu le 12 décembre 2026", stars with "4,5 / 5" (or "Sans note"), review, then "Modifier" and "Supprimer" on one's own diary only. The latest one sits in a card with a larger poster. Two columns on a large screen.
+- **Search.** Field "Titre du film" and button "Rechercher". Results in the list "Résultats": two columns of posters on a phone, five on a large screen. The whole item leads to the form, and its name contains "Ajouter au journal".
+- **Member list.** One card per member: name, then their latest posters.
+- **Viewing form.** Poster and title, rating, "Date de visionnage", "Critique", "Enregistrer".
+- **Delete.** The confirmation of the browser.
+
+## Rating stars
+
+Five stars in half steps, from 0.5 to 5, or no note.
+
+- A native `input type="range"` (0 to 5, step 0.5) lies over the stars, 230 by 52 px, named "Note", with `aria-valuetext` "4,5 sur 5" or "Sans note". Arrows, Home and End work on it. A tap or a drag on a star sets the note.
+- A half star is narrower than a finger, so two round buttons of 48 px flank the stars: "Baisser d'une demi-étoile" and "Monter d'une demi-étoile". They reach every value without aiming.
+- The value is also written as text, and announced when it changes.
+- Where a note is only shown, the stars are hidden from screen readers and the text "4,5 / 5" says it.
+
+The acceptance tests still type the note in a text field and send wrong values such as 5.5. The mission that builds the stars changes those tests first, in its own pull request.
+
+## States
+
+Every screen handles empty, loading and failed.
+
+- **Empty:** a card with one sentence, and the next action when there is one ("Chercher un film à ajouter").
+- **Loading:** a sentence with `role="status"`, above still placeholders shaped like what will come.
+- **Failed:** `role="alert"`, what to do, and "Réessayer" when trying again can work.
+- The screen keeps its title and the navigation in all three.
+
+## Accessibility
+
+- WCAG 2.2 AA. Text 4.5:1 (3:1 from 24 px), outlines of controls and focus 3:1.
+- Touch targets of 44 px or more.
+- Visible focus: 3 px amber outline, 3 px away.
+- Meaning never rests on colour alone.
+- Reduced motion when the device asks for it.
+- A poster beside its title has no alternative text.
+- Every screen is checked with `checkAccessibility`.
+
+## TMDB credit
+
+"À propos" keeps the sentences and the unaltered TMDB logo, smaller than the name "cinedex".
