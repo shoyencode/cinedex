@@ -1,22 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ApiError, get, type Member, post, sentence, sessionIsStale } from '../api';
+import { useState } from 'react';
+import { type Entry, type Member, post, sentence, sessionIsStale } from '../api';
 import { CopyLink } from '../CopyLink';
+import { Entries } from '../Entries';
+import { Loading } from '../Loading';
+import { useLoad } from '../useLoad';
 
-type Props = { member: Member; onSignedOut: () => void; onSessionChanged: () => void };
+type Props = { member: Member; onSessionChanged: () => void };
 
-export function Diary({ member, onSignedOut, onSessionChanged }: Props) {
-  const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading');
+export function Diary({ member, onSessionChanged }: Props) {
+  const { data, error: failed, load } = useLoad<{ entries: Entry[] }>('/api/diary', onSessionChanged);
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
-
-  const load = useCallback(() => {
-    setState('loading');
-    get('/api/diary').then(
-      () => setState('ready'),
-      (failure) => (failure instanceof ApiError && failure.status === 401 ? onSignedOut() : setState('failed')),
-    );
-  }, [onSignedOut]);
-  useEffect(load, [load]);
 
   async function act(action: () => Promise<void>) {
     setError('');
@@ -33,31 +27,44 @@ export function Diary({ member, onSignedOut, onSessionChanged }: Props) {
       const { token } = await post<{ token: string }>('/api/auth/invitations');
       setLink(`${location.origin}/join#${token}`);
     });
-  const signOut = () =>
+  const remove = (entry: Entry) => {
+    if (!confirm(`Supprimer ce visionnage de « ${entry.film.title} », avec sa note et sa critique ?`)) return;
     act(async () => {
-      await post('/api/auth/sign-out');
-      onSignedOut();
+      await post(`/api/entries/${entry.id}/delete`);
+      load();
     });
+  };
 
   return (
     <>
-      <header>
-        <p>{member.name}</p>
-        <button type="button" className="secondary" onClick={signOut}>
-          Se déconnecter
-        </button>
-      </header>
       <h1>Mon journal</h1>
-      {state === 'loading' && <p role="status">Chargement de votre journal…</p>}
-      {state === 'failed' && (
-        <div role="alert">
-          <p>Votre journal n'a pas pu être chargé. Vérifiez votre connexion et réessayez.</p>
-          <button type="button" onClick={load}>
-            Réessayer
-          </button>
-        </div>
+      {error && <p role="alert">{error}</p>}
+      {!data && <Loading error={failed} retry={load} />}
+      {data?.entries.length === 0 && (
+        <p>
+          Aucun film pour l'instant. <a href="/search">Chercher un film à ajouter</a>
+        </p>
       )}
-      {state === 'ready' && <p>Aucun film pour l'instant.</p>}
+      {!!data?.entries.length && (
+        <Entries
+          entries={data.entries}
+          actions={(entry) => (
+            <>
+              <a className="action" href={`/entries/${entry.id}`} aria-label={`Modifier : ${entry.film.title}`}>
+                Modifier
+              </a>
+              <button
+                type="button"
+                className="secondary"
+                aria-label={`Supprimer : ${entry.film.title}`}
+                onClick={() => remove(entry)}
+              >
+                Supprimer
+              </button>
+            </>
+          )}
+        />
+      )}
       {member.role === 'owner' && (
         <section>
           <h2>Inviter un ami</h2>
@@ -68,7 +75,6 @@ export function Diary({ member, onSignedOut, onSessionChanged }: Props) {
           {link && <CopyLink key={link} link={link} label="Lien d'invitation" />}
         </section>
       )}
-      {error && <p role="alert">{error}</p>}
     </>
   );
 }
