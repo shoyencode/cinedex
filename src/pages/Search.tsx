@@ -8,16 +8,22 @@ type State = { films?: Film[]; busy?: boolean; error?: string; retry?: boolean }
 // Refusals that the same search would get again.
 const final = ['query', 'tmdb-not-configured', 'tmdb-key'];
 
-export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
-  const [query, setQuery] = useState('');
-  const [{ films, busy, error, retry }, setState] = useState<State>({});
+/** What was last searched, held by the application while the person looks at a film of the results. */
+export type LastSearch = { current: { query: string; films: Film[] } | null };
+
+export function Search({ last, onSessionChanged }: { last: LastSearch; onSessionChanged: () => void }) {
+  const [query, setQuery] = useState(last.current?.query ?? '');
+  const [{ films, busy, error, retry }, setState] = useState<State>({ films: last.current?.films });
 
   async function search(event: FormEvent) {
     event.preventDefault();
     setState({ busy: true });
     try {
       // By POST: the text is never part of an address.
-      setState(await post<{ films: Film[] }>('/api/search', { query }));
+      const { films } = await post<{ films: Film[] }>('/api/search', { query });
+      // Not if the person has gone to another screen while it searched.
+      if (location.pathname === '/search') last.current = { query, films };
+      setState({ films });
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();
       else

@@ -18,8 +18,5 @@
   "A recovery link is valid 7 days",
   "Only the owner can create a recovery link",
   "The recovery page is accessible",
-  "A new owner code gives the owner back their account, once",
-  "Changing screens and going back never loads the page again, and says where one is",
-  "The list of viewings stays on screen while it loads again after a deletion",
-  "Back from a film finds the search results again, even after choosing the current screen"
+  "A new owner code gives the owner back their account, once"
 ]

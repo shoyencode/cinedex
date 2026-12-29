@@ -394,6 +394,11 @@ button:disabled {
   font-weight: 500;
 }
 
+/* The screen takes the focus when it changes: nothing to show, the next Tab goes to its first control. */
+main:focus {
+  outline: none;
+}
+
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
