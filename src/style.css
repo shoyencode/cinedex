@@ -203,26 +203,10 @@ button:disabled {
 
 .films {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--poster), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space);
   padding: 0;
   list-style: none;
-}
-
-.films li {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space) / 4);
-}
-
-.films h2,
-.films p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.films h2 {
-  font-size: 1.25rem;
 }
 
 .action {
@@ -230,10 +214,6 @@ button:disabled {
   align-items: center;
   justify-content: center;
   text-decoration: none;
-}
-
-.films li .action {
-  margin-top: auto;
 }
 
 .entries button,
@@ -355,6 +335,13 @@ button:disabled {
   text-underline-offset: 0.5em;
 }
 
+/* The current screen on the round button too: a ring, which leaves the focus outline alone. */
+.bar a.add[aria-current] {
+  box-shadow:
+    0 0 0 3px var(--background),
+    0 0 0 5px var(--text);
+}
+
 .bar a.add {
   min-width: 4rem;
   height: 4rem;
@@ -437,6 +424,82 @@ button:disabled {
   border-bottom: 1px solid var(--line);
   color: var(--text);
   text-decoration: none;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* The results of a search: each poster, with its title and year, leads to the form. */
+.films a {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) / 4);
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.film-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.search-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  margin-bottom: var(--space);
+}
+
+.search-head h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.search-form {
+  display: flex;
+  gap: calc(var(--space) / 2);
+  max-width: 35rem;
+  margin-bottom: var(--space);
+}
+
+.search-form label {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-form input {
+  min-height: var(--button);
+  border-radius: var(--radius-pill);
+}
+
+.placeholders div {
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-poster);
+  background: var(--surface-raised);
+}
+
+.empty {
+  padding: var(--margin);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-family: var(--title);
+  font-size: 1.6rem;
+  text-align: center;
+}
+
+.back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--round);
+  height: var(--round);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
 }
 
 @media (min-width: 60rem) {
@@ -540,6 +603,14 @@ button:disabled {
   }
 
   .account-button {
+    display: none;
+  }
+
+  .films {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .search-head .back {
     display: none;
   }
 }
