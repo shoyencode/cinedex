@@ -119,3 +119,20 @@ test('any request that renews a session sends the new cookie', async () => {
   expect(response.status).toBe(200);
   expect(response.headers.get('set-cookie')).toContain(cookie);
 });
+
+test('an account is only deleted by the page that shows it, and the owner leaves last', async () => {
+  const { env, rows } = setUp();
+  await createOwner(env.DB, person('owner', 'owner'), passkey('1'), 'used', now);
+  await createInvitation(env.DB, 'link', 'owner', now + day);
+  await joinWithInvitation(env.DB, person('friend'), passkey('2'), 'link', now);
+  const cookie = async (id: string) => (await openSession(env.DB, id, now)).split(';')[0] ?? '';
+  const remove = async (id: string, memberId: string) =>
+    post(env, '/api/auth/account/delete', { memberId }, { origin, cookie: await cookie(id) });
+  // Another tab has signed in the friend since the owner's page was opened.
+  expect((await remove('friend', 'owner')).status).toBe(403);
+  expect((await remove('owner', 'owner')).status).toBe(409);
+  expect(rows('SELECT id FROM members')).toHaveLength(2);
+  expect((await remove('friend', 'friend')).status).toBe(200);
+  expect((await remove('owner', 'owner')).status).toBe(200);
+  expect(rows('SELECT id FROM members')).toEqual([]);
+});

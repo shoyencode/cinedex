@@ -54,6 +54,7 @@ const sentences: Record<string, string> = {
   'last-passkey': 'Vous ne pouvez pas retirer votre dernière clé d’accès.',
   'passkey-unknown': 'Cette clé d’accès n’existe plus. Rechargez la page.',
   passkey: "La clé d'accès n'a pas été acceptée. Réessayez.",
+  'owner-has-members': "Vous ne pouvez pas supprimer votre compte : il reste d'autres membres.",
 };
 
 /** Signed out, or signed in as someone else, in another tab: trying again cannot work, show what is true now. */

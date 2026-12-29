@@ -4,9 +4,11 @@ import { ApiError, get, type Member } from './api';
 import { AccountButton, Navigation } from './Navigation';
 import { followLinks, navigate, screenKey, watchAddress } from './navigate';
 import { About } from './pages/About';
+import { Data } from './pages/Data';
 import { Devices } from './pages/Devices';
 import { Diary } from './pages/Diary';
 import { Members, Profile } from './pages/Members';
+import { Privacy } from './pages/Privacy';
 import { OldPasskeys, Recover } from './pages/Recover';
 import { Register } from './pages/Register';
 import { type LastSearch, Search } from './pages/Search';
@@ -19,6 +21,8 @@ const titles: Record<string, string> = {
   members: 'Membres',
   about: 'À propos',
   devices: 'Mes appareils',
+  data: 'Mes données',
+  privacy: 'Confidentialité',
   films: 'Ajouter au journal',
   entries: 'Modifier un visionnage',
 };
@@ -67,7 +71,10 @@ export function App() {
   const entryId = path.match(/^\/entries\/([\w-]+)$/)?.[1];
   const memberId = path.match(/^\/members\/([\w-]+)$/)?.[1];
   const known =
-    ['/diary', '/search', '/members', '/about', '/devices'].includes(path) || !!filmId || !!entryId || !!memberId;
+    ['/diary', '/search', '/members', '/about', '/devices', '/data', '/privacy'].includes(path) ||
+    !!filmId ||
+    !!entryId ||
+    !!memberId;
   useEffect(() => {
     if (member === null && !registering && path !== '/') navigate('/');
     if (member && !registering && !known) navigate('/diary');
@@ -147,6 +154,8 @@ export function App() {
       <>
         {path === '/search' && <Search last={lastSearch} onSessionChanged={load} />}
         {path === '/about' && <About />}
+        {path === '/privacy' && <Privacy />}
+        {path === '/data' && <Data member={member} onSignedOut={signedOut} onSessionChanged={load} />}
         {path === '/devices' && <Devices member={member} onSessionChanged={load} />}
         {path === '/members' && <Members onSessionChanged={load} />}
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}

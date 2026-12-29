@@ -1,0 +1,62 @@
+// Everything about one member, for their export and their deletion. No hash of a token or of a code is read.
+
+/** Times are in milliseconds since 1970, ratings in half-stars. */
+export async function memberRows(db: D1Database, memberId: string) {
+  const all = async <T>(sql: string, ...values: unknown[]) =>
+    (
+      await db
+        .prepare(sql)
+        .bind(...values)
+        .all<T>()
+    ).results;
+  const [profile, passkeys, sessions, links, diary] = await Promise.all([
+    all<{ id: string; name: string; role: string; createdAt: number }>(
+      'SELECT id, display_name AS name, role, created_at AS createdAt FROM members WHERE id = ?',
+      memberId,
+    ),
+    all<{ id: string; publicKey: string; counter: number; transports: string; createdAt: number }>(
+      `SELECT credential_id AS id, public_key AS publicKey, counter, transports, created_at AS createdAt
+       FROM passkeys WHERE member_id = ? ORDER BY created_at, credential_id`,
+      memberId,
+    ),
+    all<{ expiresAt: number }>(
+      'SELECT expires_at AS expiresAt FROM sessions WHERE member_id = ? ORDER BY expires_at',
+      memberId,
+    ),
+    all<{ kind: string; madeByYou: number; expiresAt: number; usedAt: number | null }>(
+      `SELECT kind, created_by IS ? AS madeByYou, expires_at AS expiresAt, used_at AS usedAt
+       FROM invitations WHERE member_id = ? OR created_by = ? ORDER BY expires_at`,
+      memberId,
+      memberId,
+      memberId,
+    ),
+    all<{
+      filmId: number;
+      title: string | null;
+      releaseDate: string | null;
+      watchedOn: string | null;
+      rating: number | null;
+      source: string;
+      createdAt: number;
+      review: string | null;
+      reviewUpdatedAt: number | null;
+    }>(
+      `SELECT f.tmdb_id AS filmId, f.title, f.release_date AS releaseDate, e.watched_on AS watchedOn, e.rating,
+       e.source, e.created_at AS createdAt, r.body AS review, r.updated_at AS reviewUpdatedAt
+       FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN reviews r ON r.entry_id = e.id
+       WHERE e.member_id = ? ORDER BY e.watched_on, e.created_at`,
+      memberId,
+    ),
+  ]);
+  return { profile: profile[0], passkeys, sessions, links, diary };
+}
+
+/**
+ * Deletes a member; the database takes with them everything that names them (ON DELETE CASCADE). The owner stays
+ * while anyone else is a member: checked in the same statement, so that nobody can join in between.
+ */
+export async function deleteMember(db: D1Database, memberId: string) {
+  const sql = `DELETE FROM members WHERE id = ?
+    AND (role != 'owner' OR NOT EXISTS (SELECT 1 FROM members WHERE id != ?)) RETURNING id`;
+  return (await db.prepare(sql).bind(memberId, memberId).first()) !== null;
+}

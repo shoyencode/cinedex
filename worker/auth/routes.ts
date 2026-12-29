@@ -1,4 +1,5 @@
 import { createInvitation } from '../data/accounts';
+import { deleteAccount } from './account';
 import { deviceRoute } from './devices';
 import type { AuthEnv } from './env';
 import { openRecovery, recover, recoveryOptions } from './recovery';
@@ -36,12 +37,16 @@ function signedIn(cookie: string) {
 export async function authRoute(env: AuthEnv, request: Request, route: string, now: number): Promise<Response | null> {
   if (request.method !== 'POST') return null;
   if (route === 'sign-out') return signedIn(await closeSession(env.DB, request));
-  if (route === 'invitations' || route === 'recoveries' || route.startsWith('passkeys')) {
+  if (['invitations', 'recoveries', 'account/delete'].includes(route) || route.startsWith('passkeys')) {
     // The session is checked before anything of the request is read.
     const session = await currentSession(env.DB, request, now);
     if (!session) throw new Refused(401, 'signed-out');
     // The session may just have been renewed: the browser must get the new cookie.
     const headers: Record<string, string> = session.renewed ? { 'set-cookie': session.renewed } : {};
+    if (route === 'account/delete') {
+      await deleteAccount(env.DB, session.member, await readBody(request));
+      return signedIn(await closeSession(env.DB, request));
+    }
     if (route !== 'invitations') {
       const current = await sessionHash(request);
       const answer = await deviceRoute(env, session.member, current, route, await readBody(request), now);

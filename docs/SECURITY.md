@@ -4,7 +4,7 @@ To update before adding any data or access.
 
 | Data | Why | Where | Who can see it | Kept for how long |
 |---|---|---|---|---|
-| Display name, role, date of creation | Know who is who | D1 `members` | Signed-in members (name, diary, ratings and reviews) and the owner of the Cloudflare account | Until the account is deleted (#7) |
+| Display name, role, date of creation | Know who is who | D1 `members` | Signed-in members (name, diary, ratings and reviews) and the owner of the Cloudflare account | Until the account is deleted |
 | Passkey: public key, identifier, counter, transports, date | Sign in without a password | D1 `passkeys` | The application only | Until the account is deleted |
 | Session: hash of the token, expiry | Stay signed in | D1 `sessions`, cookie `__Host-session` in the browser | The application only | 90 days after the last use (then deleted at the next sign-in), or until sign-out, a recovery, or the removal of a passkey elsewhere |
 | Challenge: hash, expiry, and the member who adds a passkey | Make each passkey answer work once | D1 `challenges` | The application only | Usable 5 minutes, deleted when answered or at the next sign-in attempt after that |
@@ -27,6 +27,8 @@ Film search stores nothing. The text of a search goes by POST to our server, whi
 - Films, searches and every screen of a member need a session.
 - Writes are refused unless the `Origin` header is the address of the application.
 - A member adds and removes their own passkeys, never the last one. Removing one ends their other sessions.
+- A member downloads their own data as one JSON file (`/api/export`): profile, public passkey data, session expiry dates, the dates of their links, diary and reviews. No token, code or hash is in it.
+- A member deletes their own account, at once: the database removes with it everything that names them. The request names the account shown, so a page left open cannot delete another one. The owner can only leave once no other member is left.
 - A lost device: the owner makes a single-use link `/recover#<token>`, valid 7 days, for one member. It adds a passkey, ends every session of that member, and offers to remove the old passkeys. Whoever holds the link gets the account: the owner sends it to that person only.
 - The owner sets a new `OWNER_CODE` and types it on `/setup`: it adds a passkey to their account and ends its sessions.
 - The reusable links `/join#dev-member` and `/join#dev-owner` exist in mode `dev` only.
