@@ -34,8 +34,8 @@ export async function deviceRoute(
       throw own ? new Refused(409, 'last-passkey') : new Refused(404, 'passkey-unknown');
     }
     case 'passkeys/remove-others':
-      await removeOtherPasskeys(env.DB, member.id, id, session);
-      return {};
+      if (await removeOtherPasskeys(env.DB, member.id, id, session)) return {};
+      throw new Refused(404, 'passkey-unknown');
     case 'recoveries':
       if (member.role !== 'owner') throw new Refused(403, 'owner-only');
       return { token: await newRecoveryToken(env, body, member.id, now) };

@@ -31,8 +31,8 @@ export function App() {
   const path = address.pathname;
   const [member, setMember] = useState<Session>(undefined);
   const [failed, setFailed] = useState(false);
-  // The passkey just created by a recovery, while the offer to remove the others stands.
-  const [recovered, setRecovered] = useState('');
+  // The passkey just created by a recovery, while the offer to remove the others stands; '' once they are removed.
+  const [recovered, setRecovered] = useState<string>();
 
   useEffect(() => watchAddress(window, () => setAddress({ pathname: location.pathname, hash: location.hash })), []);
   useEffect(() => followLinks(document, window), []);
@@ -52,11 +52,12 @@ export function App() {
 
   const signedIn = useCallback(async () => {
     await load();
+    setRecovered(undefined);
     navigate('/diary');
   }, [load]);
   const signedOut = useCallback(() => {
     setMember(null);
-    setRecovered('');
+    setRecovered(undefined);
     navigate('/');
   }, []);
 
@@ -92,7 +93,7 @@ export function App() {
         setMember((before) => {
           if (!before || before.id === now.id) return before;
           lastSearch.current = null;
-          setRecovered('');
+          setRecovered(undefined);
           return now;
         }),
       (failure) => {
@@ -151,7 +152,7 @@ export function App() {
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
         {filmId && <AddViewing key={path} filmId={filmId} onSessionChanged={load} />}
         {entryId && <ChangeViewing key={path} entryId={entryId} onSessionChanged={load} />}
-        {path === '/diary' && recovered && (
+        {path === '/diary' && recovered !== undefined && (
           <OldPasskeys keep={recovered} onDone={() => setRecovered('')} onSessionChanged={load} />
         )}
         {path === '/diary' && <Diary onSessionChanged={load} />}

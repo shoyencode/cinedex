@@ -33,7 +33,9 @@ export function Recover({ onRecovered }: { onRecovered: (passkey: string) => Pro
       }
       setError("La clé d'accès n'a pas pu être créée. Réessayez, ou ouvrez ce lien dans Safari ou Chrome.");
     } catch (failure) {
-      setError(sentence(failure));
+      // Used or expired since the page was opened: there is nothing left to try.
+      if (failure instanceof ApiError && failure.status === 410) setDeadLink(sentence(failure));
+      else setError(sentence(failure));
     }
     setBusy(false);
   }
@@ -73,6 +75,9 @@ type OfferProps = { keep: string; onDone: () => void; onSessionChanged: () => vo
 /** Offered right after a recovery: the lost or stolen device still holds a passkey. */
 export function OldPasskeys({ keep, onDone, onSessionChanged }: OfferProps) {
   const [error, setError] = useState('');
+
+  // Said where the offer was, so that its going is not silent.
+  if (!keep) return <p role="status">Vos anciennes clés d'accès sont retirées.</p>;
 
   async function remove() {
     if (!confirm("Retirer toutes vos autres clés d'accès ? Vos autres appareils seront déconnectés.")) {

@@ -37,10 +37,6 @@ export async function createInvitation(db: D1Database, hash: string, createdBy: 
   await db.prepare(sql).bind(hash, createdBy, expiresAt).run();
 }
 
-export async function ownerExists(db: D1Database) {
-  return (await db.prepare("SELECT 1 FROM members WHERE role = 'owner'").first()) !== null;
-}
-
 export async function codeWasUsed(db: D1Database, hash: string) {
   return (await db.prepare('SELECT 1 FROM invitations WHERE token_hash = ?').bind(hash).first()) !== null;
 }

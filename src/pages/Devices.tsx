@@ -1,5 +1,5 @@
 import { type PublicKeyCredentialCreationOptionsJSON, startRegistration } from '@simplewebauthn/browser';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { type Member, post, sentence, sessionIsStale } from '../api';
 import { CopyLink } from '../CopyLink';
 import { Loading } from '../Loading';
@@ -8,12 +8,18 @@ import { useLoad } from '../useLoad';
 type Props = { member: Member; onSessionChanged: () => void };
 type Passkeys = { passkeys: { id: string; createdAt: number }[] };
 
-const day = (time: number) => new Date(time).toLocaleDateString('fr-FR', { dateStyle: 'long' });
+/** To the second: two passkeys added the same day must not be named alike. */
+export const createdOn = (time: number) =>
+  new Date(time).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'medium' });
 
-/** Runs an action, and says why it failed. */
+/** Runs one action at a time, and says why it failed. */
 function useAction(onSessionChanged: () => void) {
   const [error, setError] = useState('');
+  // A second click while the first is under way would cancel the passkey being created, or replace a link.
+  const running = useRef(false);
   async function act(action: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
     setError('');
     try {
       await action();
@@ -21,6 +27,7 @@ function useAction(onSessionChanged: () => void) {
       if (sessionIsStale(failure)) onSessionChanged();
       else setError(sentence(failure));
     }
+    running.current = false;
   }
   return { error, setError, act };
 }
@@ -29,11 +36,14 @@ export function Devices({ member, onSessionChanged }: Props) {
   const { data, error, load } = useLoad<Passkeys>('/api/passkeys', onSessionChanged);
   const action = useAction(onSessionChanged);
   // Held here, so that reloading the passkeys never takes away a recovery link that was not copied yet.
-  const [link, setLink] = useState('');
+  const [link, setLink] = useState<Link>();
+  // Said aloud: the list changes without moving the focus.
+  const [done, setDone] = useState('');
   const only = data?.passkeys.length === 1;
 
   const add = () =>
     action.act(async () => {
+      setDone('');
       const optionsJSON = await post<PublicKeyCredentialCreationOptionsJSON>('/api/auth/passkeys/options');
       const response = await startRegistration({ optionsJSON }).catch(() => null);
       if (!response) {
@@ -41,12 +51,15 @@ export function Devices({ member, onSessionChanged }: Props) {
         return;
       }
       await post('/api/auth/passkeys', { response });
+      setDone("Clé d'accès ajoutée.");
       load();
     });
-  const remove = (id: string) => {
-    if (!confirm("Retirer cette clé d'accès ? Elle ne permettra plus de se connecter.")) return;
+  const remove = (id: string, created: string) => {
+    if (!confirm(`Retirer la clé d'accès créée le ${created} ? Elle ne permettra plus de se connecter.`)) return;
     action.act(async () => {
+      setDone('');
       await post('/api/auth/passkeys/remove', { id });
+      setDone("Clé d'accès retirée.");
       load();
     });
   };
@@ -56,19 +69,20 @@ export function Devices({ member, onSessionChanged }: Props) {
       <h1>Mes appareils</h1>
       <p>Une clé d'accès permet à un appareil de se connecter. En retirer une déconnecte vos autres appareils.</p>
       {action.error && <p role="alert">{action.error}</p>}
+      <p role="status">{done}</p>
       {(!data || error) && <Loading error={error} retry={load} />}
       {data && (
         <>
           <ul className="devices" aria-label="Clés d'accès">
             {data.passkeys.map((passkey) => (
               <li key={passkey.id}>
-                <span>Créée le {day(passkey.createdAt)}</span>
+                <span>Créée le {createdOn(passkey.createdAt)}</span>
                 <button
                   type="button"
                   className="secondary"
-                  aria-label={`Retirer la clé du ${day(passkey.createdAt)}`}
+                  aria-label={`Retirer la clé du ${createdOn(passkey.createdAt)}`}
                   disabled={only}
-                  onClick={() => remove(passkey.id)}
+                  onClick={() => remove(passkey.id, createdOn(passkey.createdAt))}
                 >
                   Retirer
                 </button>
@@ -88,7 +102,8 @@ export function Devices({ member, onSessionChanged }: Props) {
   );
 }
 
-type RecoveryLink = { link: string; onLink: (link: string) => void };
+type Link = { url: string; name: string };
+type RecoveryLink = { link?: Link; onLink: (link: Link) => void };
 
 /** The owner helps a member who lost their device. */
 function Recoveries({ member, link, onLink, onSessionChanged }: Props & RecoveryLink) {
@@ -96,10 +111,10 @@ function Recoveries({ member, link, onLink, onSessionChanged }: Props & Recovery
   const action = useAction(onSessionChanged);
   const others = data?.members.filter((other) => other.id !== member.id);
 
-  const create = (memberId: string) =>
+  const create = (memberId: string, name: string) =>
     action.act(async () => {
       const { token } = await post<{ token: string }>('/api/auth/recoveries', { memberId });
-      onLink(`${location.origin}/recover#${token}`);
+      onLink({ url: `${location.origin}/recover#${token}`, name });
     });
 
   return (
@@ -115,14 +130,19 @@ function Recoveries({ member, link, onLink, onSessionChanged }: Props & Recovery
         <ul className="devices">
           {others.map((other) => (
             <li key={other.id}>
-              <button type="button" className="secondary" onClick={() => create(other.id)}>
+              <button type="button" className="secondary" onClick={() => create(other.id, other.name)}>
                 Lien de récupération pour {other.name}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {link && <CopyLink key={link} link={link} label="Lien de récupération" />}
+      {link && (
+        <>
+          <p role="status">Ce lien est pour {link.name}.</p>
+          <CopyLink key={link.url} link={link.url} label="Lien de récupération" />
+        </>
+      )}
       {action.error && <p role="alert">{action.error}</p>}
     </section>
   );

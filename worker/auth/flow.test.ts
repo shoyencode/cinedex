@@ -204,3 +204,28 @@ test('removing the old passkeys after a recovery also ends the other sessions', 
   expect(rows('SELECT 1 FROM sessions')).toHaveLength(1);
   expect((await respond(request(theirs), env)).status).toBe(401);
 });
+
+test('removing the old passkeys is refused when the one to keep is not theirs', async () => {
+  const { d1, rows } = testDatabase();
+  const env: AuthEnv = { DB: d1, RP_ID: 'example.test', ORIGINS: origin };
+  const now = Date.now();
+  const key = (credentialId: string) => ({ credentialId, publicKey: 'k', counter: 0, transports: '' });
+  await createMember(d1, { id: 'a', name: 'A', role: 'member' }, key('old'), now);
+  const cookie = (await openSession(d1, 'a', now)).split(';')[0] ?? '';
+  await openSession(d1, 'a', now);
+  const remove = (id: string) =>
+    respond(
+      new Request(`${origin}/api/auth/passkeys/remove-others`, {
+        method: 'POST',
+        body: JSON.stringify({ id }),
+        headers: { origin, cookie },
+      }),
+      env,
+    );
+
+  expect((await remove('removed-meanwhile')).status).toBe(404);
+  expect(rows('SELECT 1 FROM passkeys')).toHaveLength(1);
+  expect(rows('SELECT 1 FROM sessions')).toHaveLength(2);
+  // With nothing else to remove, keeping one's own passkey still succeeds.
+  expect((await remove('old')).status).toBe(200);
+});

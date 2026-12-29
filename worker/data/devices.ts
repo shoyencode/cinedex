@@ -42,18 +42,21 @@ export async function removePasskey(db: D1Database, memberId: string, id: string
 
 /**
  * Removes every passkey of this member but `keep`, and ends their other sessions, which a removed passkey may have
- * opened. `keep` has to be theirs: otherwise nothing is removed.
+ * opened. `keep` has to be theirs: otherwise nothing is removed, and the answer is false.
  */
 export async function removeOtherPasskeys(db: D1Database, memberId: string, keep: string, session: string) {
   const own = 'EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ? AND member_id = ?)';
-  await db.batch([
+  const results = await db.batch([
     db
       .prepare(`DELETE FROM sessions WHERE member_id = ? AND token_hash != ? AND ${own}`)
       .bind(memberId, session, keep, memberId),
     db
       .prepare(`DELETE FROM passkeys WHERE member_id = ? AND credential_id != ? AND ${own}`)
       .bind(memberId, keep, keep, memberId),
+    // Changes nothing: its count says whether `keep` is theirs, even when there was no other passkey to remove.
+    db.prepare('UPDATE passkeys SET counter = counter WHERE credential_id = ? AND member_id = ?').bind(keep, memberId),
   ]);
+  return results[2]?.meta.changes === 1;
 }
 
 /** A new link replaces the unused ones of the same member. False if this is not a member other than the owner. */
