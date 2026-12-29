@@ -74,6 +74,7 @@
   --space: 1rem;
   --margin: 1.25rem;
   --radius: 1rem;
+  --radius-card: 1.375rem;
   --radius-poster: 0.875rem;
   --radius-pill: 62rem;
   --target: 2.75rem;
@@ -327,14 +328,18 @@ button:disabled {
 }
 
 [role="alert"] {
-  padding: 0 var(--space);
+  padding: var(--space);
   border: 1px solid var(--error);
   border-radius: var(--radius-card);
   background: var(--error-surface);
 }
 
-p[role="alert"] {
-  padding-block: var(--space);
+[role="alert"] > :first-child {
+  margin-top: 0;
+}
+
+[role="alert"] > :last-child {
+  margin-bottom: 0;
 }
 
 .muted {
@@ -386,6 +391,21 @@ p[role="alert"] {
   margin: 0 0 var(--space);
 }
 
+/* The block of a failed passkey holds the link to copy: it keeps its own distance from what follows. */
+.welcome div[role="alert"] {
+  margin-bottom: var(--space);
+}
+
+.welcome [role="alert"] button[type],
+.welcome [role="alert"] .stack {
+  margin-bottom: 0;
+}
+
+/* An empty status takes no room, and stays there to be announced once it speaks. */
+.stack > [role="status"]:empty {
+  position: absolute;
+}
+
 .centred {
   justify-content: center;
   min-height: 80vh;
@@ -394,7 +414,8 @@ p[role="alert"] {
 .posters {
   width: 100%;
   height: 18rem;
-  margin-bottom: var(--space);
+  /* Room for the corner that the tilt brings down. */
+  margin-bottom: calc(var(--space) * 1.5);
   object-fit: cover;
   object-position: top;
   transform: rotate(-5deg);

@@ -68,7 +68,7 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
   }
   return (
     <div className="welcome">
-      {!setup && !passkeyFailed && <img className="posters short" src="/welcome-posters.svg" alt="" />}
+      {!passkeyFailed && <img className="posters short" src="/welcome-posters.svg" alt="" />}
       {!setup && <p className="eyebrow">Vous êtes invité</p>}
       {title}
       {passkeyFailed && (
