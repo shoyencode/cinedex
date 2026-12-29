@@ -85,7 +85,6 @@
   --thumbnail: 6rem;
   --shadow: 0 1.25rem 3.125rem rgb(0 0 0 / 60%);
   --stars-width: min(14.375rem, 100vw - 9.5rem);
-  --stars-height: 3.25rem;
   color-scheme: dark;
   font-family: Inter, system-ui, sans-serif;
   line-height: 1.45;
@@ -711,7 +710,7 @@ main:focus {
   display: flex;
   align-items: center;
   width: var(--stars-width);
-  height: var(--stars-height);
+  height: var(--button);
 }
 
 .star-input input {
