@@ -51,17 +51,24 @@ test('A category needs a name of 40 characters at most that no other one of the 
 }) => {
   await join(page);
   await openCategories(page);
-  await createCategory(page, 'Scénario');
-  await fillCategory(newForm(page), 'scénario');
+  await createCategory(page, 'Émotion');
+  await fillCategory(newForm(page), 'émotion');
   await page.getByRole('button', { name: 'Créer la catégorie' }).click();
   await expect(page.getByRole('alert')).toContainText(/existe déjà/i);
   await page.reload();
   await expect(categories(page)).toHaveCount(1);
+  await createCategory(page, 'Image');
+  await fillCategory(await openCategory(page, 'Image'), 'émotion');
+  await editForm(page).getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByRole('alert')).toContainText(/existe déjà/i);
+  await page.reload();
+  await expect(categories(page)).toHaveCount(2);
+  await expect(categories(page).filter({ hasText: 'Image' })).toHaveCount(1);
 
   const field = newForm(page).getByLabel('Nom de la catégorie');
   await field.fill('a'.repeat(41));
   await expect(field).toHaveValue('a'.repeat(40));
-  // The server holds both limits too: the request is changed on its way.
+  // The server holds both limits too, for a new name and a changed one: the request is altered on its way.
   let wrong = '';
   await page.route('**/api/**', async (route) => {
     const request = route.request();
@@ -69,15 +76,21 @@ test('A category needs a name of 40 characters at most that no other one of the 
     const body = JSON.stringify(request.postDataJSON(), (_key, value) => (value === 'Sent name' ? wrong : value));
     await route.continue({ postData: body });
   });
-  for (const name of ['', 'a'.repeat(41)]) {
-    wrong = name;
-    await field.fill('Sent name');
-    const answer = page.waitForResponse((response) => response.request().method() !== 'GET');
-    await page.getByRole('button', { name: 'Créer la catégorie' }).click();
-    expect((await answer).status(), `name of ${name.length} characters`).toBe(400);
-  }
+  const refused = async (form: ReturnType<typeof newForm>, button: string) => {
+    for (const name of ['', '   ', 'a'.repeat(41)]) {
+      wrong = name;
+      await form.getByLabel('Nom de la catégorie').fill('Sent name');
+      const answer = page.waitForResponse((response) => response.request().method() !== 'GET');
+      await form.getByRole('button', { name: button }).click();
+      expect((await answer).status(), `name « ${name} »`).toBe(400);
+    }
+  };
+  await refused(newForm(page), 'Créer la catégorie');
+  await openCategory(page, 'Image');
+  await refused(editForm(page), 'Enregistrer');
   await page.reload();
-  await expect(categories(page)).toHaveCount(1);
+  await expect(categories(page)).toHaveCount(2);
+  await expect(categories(page).filter({ hasText: 'Image' })).toHaveCount(1);
 
   // Another member has names of their own.
   const other = await otherPerson(browser);
@@ -160,6 +173,21 @@ test('A film is rated on the categories of its genres, and its note is their ave
   await expectScore(page, 'Scénario', 4);
   await expectScore(page, 'Émotion', 2.5);
   await expectAverage(page, '3,5');
+});
+
+test('A film with no genre only gets the categories for all genres', async ({ page }) => {
+  const server = await privateServer();
+  await server.serve(page.context());
+  await join(page);
+  await openCategories(page);
+  await createCategory(page, 'Scénario');
+  await createCategory(page, 'Frissons', ['Horreur']);
+  // The viewing saves the film, whose genres are then taken away.
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '3' });
+  await server.rows("UPDATE films SET genre_ids = '[]'");
+  await openNewViewing(page, lighthouse);
+  await expect(category(page, 'Scénario')).toBeVisible();
+  await expect(category(page, 'Frissons')).toHaveCount(0);
 });
 
 test('An empty category is ignored and the average is rounded to the nearest half star', async ({ page }) => {
@@ -340,7 +368,7 @@ test('The server refuses a category score that is not a half star from 0.5 to 5'
     const body = JSON.stringify(request.postDataJSON(), (_key, value) => {
       if (value !== 4.5 && value !== '4.5') return value;
       changed += 1;
-      return String(wrong);
+      return typeof value === 'number' ? wrong : String(wrong);
     });
     await route.continue({ postData: body });
   });
@@ -354,6 +382,22 @@ test('The server refuses a category score that is not a half star from 0.5 to 5'
   expect(changed).toBe(3);
   await page.goto('/diary');
   await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
+
+  // A saved viewing is changed under the same limits.
+  await openNewViewing(page, lighthouse);
+  await score(page, 'Scénario', 4);
+  await score(page, 'Image', 2);
+  await save(page);
+  await openViewing(page, lighthouse);
+  await score(page, 'Scénario', 4.5);
+  for (const value of [5.5, 3.7]) {
+    wrong = value;
+    const answer = page.waitForResponse((response) => response.request().method() === 'POST');
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    expect((await answer).status(), `changed score ${value}`).toBe(400);
+  }
+  await page.goto('/diary');
+  await expect(entries(page)).toContainText(['3 / 5']);
 });
 
 test('Other members see the category scores of a viewing, and cannot change them', async ({ page, browser }) => {
@@ -403,6 +447,15 @@ test("A member cannot change, delete or rate with another member's category", as
   expect([400, 403, 404]).toContain(await replay(intruder, rating));
   await intruder.goto('/diary');
   await expect(intruder.getByText("Aucun film pour l'instant")).toBeVisible();
+
+  // Nor by changing a viewing of their own: the request that does it is given the body with the other's category.
+  await logViewing(intruder, lighthouse, { date: '2026-03-12', rating: '2' });
+  await openViewing(intruder, lighthouse);
+  const own = await interceptWrite(intruder, () => intruder.getByRole('button', { name: 'Enregistrer' }).click());
+  expect([400, 403, 404]).toContain(await replay(intruder, { ...own, body: rating.body }));
+  await intruder.goto('/diary');
+  await expect(entries(intruder)).toContainText(['2 / 5']);
+  await expect(intruder.getByText('Mine')).toHaveCount(0);
   await page.reload();
   await expect(categories(page)).toContainText(['Mine']);
 
@@ -411,9 +464,13 @@ test("A member cannot change, delete or rate with another member's category", as
   await intruder.context().close();
 });
 
-test('The data export holds categories and scores, and deleting the account removes them', async ({ page }) => {
+test("Categories and scores are in their member's export only, and go with the account", async ({ page, browser }) => {
   const server = await privateServer();
   await server.serve(page.context());
+  const other = await otherPerson(browser, server);
+  await join(other);
+  await openCategories(other);
+  await createCategory(other, 'Stranger category');
   await join(page);
   await openCategories(page);
   await createCategory(page, 'Exported category', ['Drame']);
@@ -426,7 +483,13 @@ test('The data export holds categories and scores, and deleting the account remo
   await openMyData(page);
   const file = await download(page);
   for (const mine of ['Exported category', 'Second category', 4, 1.5]) expect(values(file.data)).toContain(mine);
+  expect(file.text).not.toContain('Stranger category');
   await deleteAccount(page);
+  await openCategories(other);
+  await expect(categories(other)).toContainText(['Stranger category']);
+  await openMyData(other);
+  await deleteAccount(other);
+  await other.context().close();
   const tables = await server.rows(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB '_*' AND name NOT LIKE 'sqlite%'",
   );
