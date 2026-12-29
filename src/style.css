@@ -74,14 +74,10 @@
   --space: 1rem;
   --margin: 1.25rem;
   --radius: 1rem;
-  --radius-card: 1.375rem;
   --radius-poster: 0.875rem;
   --radius-pill: 62rem;
   --target: 2.75rem;
   --button: 3.25rem;
-  --round: 3rem;
-  --bar: 5.25rem;
-  --rail: 16.5rem;
   --poster: 9rem;
   --thumbnail: 6rem;
   color-scheme: dark;
@@ -89,15 +85,18 @@
   line-height: 1.45;
 }
 
-html {
-  scroll-padding-bottom: var(--bar);
-}
-
 body {
   margin: 0;
   background: var(--background);
   color: var(--text);
   font-size: 0.95rem;
+}
+
+/* The side margin of a large screen. */
+@media (min-width: 60rem) {
+  :root {
+    --margin: 2.5rem;
+  }
 }
 
 main {
@@ -141,7 +140,7 @@ nav {
   flex-wrap: wrap;
   gap: var(--space);
   width: 100%;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
 }
 
 nav a {
@@ -249,7 +248,7 @@ button:disabled {
 }
 
 .films h2 {
-  font-size: 1rem;
+  font-size: 1.25rem;
 }
 
 .action {
