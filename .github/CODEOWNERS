@@ -18,3 +18,6 @@
 /tsconfig*.json @shoyencode
 /*.config.* @shoyencode
 /.* @shoyencode
+
+# A change to the look waits for the owner's approval.
+/docs/DESIGN.md @shoyencode
