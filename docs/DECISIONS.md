@@ -2,6 +2,7 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- 2026-12-29: the popular films are TMDB's trending films of the week, without adult ones, as its "popular" list holds more oddities. One list for all members is kept 6 hours in the Worker's memory: no table, and few calls. To change it, `popularTmdb` in `worker/tmdb.ts` and `popularFilms` in `worker/search.ts`.
 - 2026-12-29: removing a passkey ends the member's other sessions, or a lost phone would stay signed in for 90 days. To go back, `removePasskey` in `worker/data/devices.ts`.
 - 2026-12-29: a new `OWNER_CODE` ends the owner's other sessions, as a recovery link does for a member: the safest reading where issue #6 does not say. To go back, `recoverOwner` in `worker/data/devices.ts`.
 - 2026-12-29: a new recovery link replaces the member's unused one, so only one can work at a time; the owner cannot make one for themselves. To go back, `createRecoveryLink` in `worker/data/devices.ts`.
