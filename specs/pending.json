@@ -29,5 +29,8 @@
   "The invitation links of a deleted account no longer work",
   "The privacy page says that backups keep deleted data for 7 days",
   "Logs never contain names, reviews or tokens",
-  "The data and privacy pages are accessible"
+  "The data and privacy pages are accessible",
+  "Changing screens and going back never loads the page again, and says where one is",
+  "The list of viewings stays on screen while it loads again after a deletion",
+  "Back from a film finds the search results again, even after choosing the current screen"
 ]

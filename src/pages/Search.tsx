@@ -1,12 +1,16 @@
 import { type FormEvent, useState } from 'react';
-import { type Film, post, sentence, sessionIsStale } from '../api';
+import { ApiError, type Film, post, sentence, sessionIsStale } from '../api';
+import { BackLink } from '../BackLink';
 import { Poster } from '../Poster';
 
-type State = { films?: Film[]; busy?: boolean; error?: string };
+type State = { films?: Film[]; busy?: boolean; error?: string; retry?: boolean };
+
+// Refusals that the same search would get again.
+const final = ['query', 'tmdb-not-configured', 'tmdb-key'];
 
 export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
   const [query, setQuery] = useState('');
-  const [{ films, busy, error }, setState] = useState<State>({});
+  const [{ films, busy, error, retry }, setState] = useState<State>({});
 
   async function search(event: FormEvent) {
     event.preventDefault();
@@ -16,38 +20,75 @@ export function Search({ onSessionChanged }: { onSessionChanged: () => void }) {
       setState(await post<{ films: Film[] }>('/api/search', { query }));
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();
-      else setState({ error: sentence(failure) });
+      else
+        setState({ error: sentence(failure), retry: !(failure instanceof ApiError && final.includes(failure.code)) });
     }
   }
 
   return (
     <>
-      <h1>Rechercher un film</h1>
+      <div className="search-head">
+        <BackLink href="/diary" label="Retour à mon journal" />
+        <h1>Rechercher un film</h1>
+      </div>
       <search>
-        <form className="stack" onSubmit={search}>
+        <form id="search-form" className="search-form" onSubmit={search}>
           <label>
-            Titre du film
-            <input type="search" required maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <span className="sr">Titre du film</span>
+            <input
+              type="search"
+              placeholder="Titre du film"
+              required
+              maxLength={100}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
           </label>
           <button type="submit" disabled={busy}>
             Rechercher
           </button>
         </form>
       </search>
-      {busy && <p role="status">Chargement des résultats…</p>}
-      {error && <p role="alert">{error}</p>}
-      {!films && !busy && !error && <p>Tapez le titre d'un film, en français ou dans sa langue d'origine.</p>}
-      {films?.length === 0 && <p role="status">Aucun film trouvé. Essayez un autre titre.</p>}
+      {busy && (
+        <>
+          <p role="status" className="muted">
+            Chargement des résultats…
+          </p>
+          <div className="films placeholders" aria-hidden="true">
+            <div />
+            <div />
+            <div />
+            <div />
+          </div>
+        </>
+      )}
+      {error && (
+        <div role="alert">
+          <p>{error}</p>
+          {retry && (
+            <button type="submit" form="search-form" className="secondary">
+              Réessayer
+            </button>
+          )}
+        </div>
+      )}
+      {!films && !busy && !error && (
+        <p className="muted">Tapez le titre d'un film, en français ou dans sa langue d'origine.</p>
+      )}
+      {films?.length === 0 && (
+        <p className="empty" role="status">
+          Aucun film trouvé. Essayez un autre titre.
+        </p>
+      )}
       {!!films?.length && (
         <ul className="films" aria-label="Résultats">
           {films.map((film) => (
             <li key={film.id}>
-              <Poster address={film.poster} />
-              <h2>{film.title}</h2>
-              <p>{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
-              {/* Or the year and the link would read as one word. */}{' '}
-              <a className="action" href={`/films/${film.id}`} aria-label={`Ajouter au journal : ${film.title}`}>
-                Ajouter au journal
+              <a href={`/films/${film.id}`}>
+                <Poster address={film.poster} />
+                <h2 className="film-title">{film.title}</h2>{' '}
+                <span className="muted">{film.year ?? 'Année inconnue'}</span>{' '}
+                <span className="sr">Ajouter au journal</span>
               </a>
             </li>
           ))}
