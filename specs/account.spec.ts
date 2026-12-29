@@ -88,13 +88,16 @@ test("A member downloads one JSON file with their profile, passkeys, diary and r
   const hashed = createHash('sha256').update(session).digest('base64url');
   for (const secret of [device?.privateKey ?? '', session, hashed]) expect(file.text).not.toContain(secret);
 
-  // The requests that gave the member their data give a visitor nothing.
+  // The requests that gave the member their data give a visitor nothing. Only the export holds the passkey: it
+  // must be among them, so the page fetches it rather than leaving it to a plain link, whose body is not seen here.
   const anonymous = await playwright.request.newContext({ baseURL });
-  let carried = 0;
+  const mine = ['My words', await credentialOf(member)];
+  const carried = new Set<string>();
   for (const response of responses) {
     const body = await response.text().catch(() => '');
-    if (!body.includes('My words')) continue;
-    carried += 1;
+    const found = mine.filter((data) => body.includes(data));
+    if (!found.length) continue;
+    for (const data of found) carried.add(data);
     const request = response.request();
     const refused = await anonymous.fetch(request.url(), {
       method: request.method(),
@@ -102,9 +105,10 @@ test("A member downloads one JSON file with their profile, passkeys, diary and r
       headers: { 'content-type': 'application/json', origin: baseURL ?? '' },
     });
     expect([401, 403], `status of ${request.url()}`).toContain(refused.status());
-    expect(await refused.text()).not.toContain('My words');
+    const answer = await refused.text();
+    for (const data of mine) expect(answer).not.toContain(data);
   }
-  expect(carried, 'requests that carried the data').toBeGreaterThan(0);
+  expect([...carried].sort(), 'data seen in the requests').toEqual([...mine].sort());
   await anonymous.dispose();
   await other.context().close();
 });
