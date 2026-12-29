@@ -1,4 +1,3 @@
-import type { Response } from '@playwright/test';
 import { deleteAccount, download, openMyData, otherPerson, values } from './account';
 import {
   average,
@@ -357,25 +356,28 @@ test('The server refuses a category score that is not a half star from 0.5 to 5'
   await expect(page.getByText("Aucun film pour l'instant")).toBeVisible();
 });
 
-test('Other members see the note of a viewing, not the categories', async ({ page, browser }) => {
+test('Other members see the category scores of a viewing, and cannot change them', async ({ page, browser }) => {
   const name = await join(page);
   await openCategories(page);
-  await createCategory(page, 'Secret category');
+  await createCategory(page, 'Writing');
+  await createCategory(page, 'Picture');
   await openNewViewing(page, lighthouse);
-  await score(page, 'Secret category', 3.5);
+  await score(page, 'Writing', 4);
+  await score(page, 'Picture', 2.5);
   await save(page);
 
   const other = await otherPerson(browser);
   await join(other);
-  const responses: Response[] = [];
-  other.on('response', (response) => responses.push(response));
   await other.goto('/members');
   await other.getByRole('link', { name }).click();
-  await expect(entries(other)).toContainText(['3,5 / 5']);
-  await expect(other.getByText('Secret category')).toHaveCount(0);
-  for (const response of responses) {
-    expect(await response.text().catch(() => '')).not.toContain('Secret category');
-  }
+  const entry = entries(other).filter({ hasText: lighthouse });
+  await expect(entry).toContainText('3,5 / 5');
+  await expect(entry).toContainText(/Writing\s*:?\s*4 (\/|sur) 5/);
+  await expect(entry).toContainText(/Picture\s*:?\s*2,5 (\/|sur) 5/);
+  await expect(entry.getByRole('slider')).toHaveCount(0);
+  await expect(entry.getByRole('button')).toHaveCount(0);
+  await checkAccessibility(other);
+  // Seeing them does not make them theirs.
   await openCategories(other);
   await expect(categories(other)).toHaveCount(0);
   await other.context().close();
