@@ -3,6 +3,7 @@ import { type Entry, type Film, post, sentence, sessionIsStale } from '../api';
 import { Loading } from '../Loading';
 import { navigate } from '../navigate';
 import { Poster } from '../Poster';
+import { StarRating } from '../StarRating';
 import { useLoad } from '../useLoad';
 
 type FormProps = { film: Film; entry?: Entry; onSessionChanged: () => void };
@@ -15,7 +16,7 @@ function today() {
 /** Adds a viewing of a film to the diary, or changes one. */
 function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
   const [watchedOn, setWatchedOn] = useState(entry ? (entry.watchedOn ?? '') : today());
-  const [rating, setRating] = useState(entry?.rating?.toLocaleString('fr-FR') ?? '');
+  const [rating, setRating] = useState(entry?.rating ?? 0);
   const [review, setReview] = useState(entry?.review ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +27,7 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
     setError('');
     try {
       const address = entry ? `/api/entries/${entry.id}` : '/api/entries';
-      await post(address, { filmId: film.id, watchedOn, rating, review });
+      await post(address, { filmId: film.id, watchedOn, rating: rating ? String(rating) : '', review });
       navigate('/diary');
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();
@@ -47,10 +48,7 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
           Date de visionnage
           <input type="date" required max={today()} value={watchedOn} onChange={(e) => setWatchedOn(e.target.value)} />
         </label>
-        <label>
-          Note de 0,5 à 5, par demi-étoile (facultative)
-          <input inputMode="decimal" value={rating} onChange={(e) => setRating(e.target.value)} />
-        </label>
+        <StarRating value={rating} onChange={setRating} />
         <label>
           Critique
           <textarea rows={6} maxLength={5000} value={review} onChange={(e) => setReview(e.target.value)} />

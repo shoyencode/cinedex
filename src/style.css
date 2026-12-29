@@ -84,6 +84,9 @@
   --rail: 16.5rem;
   --poster: 9rem;
   --thumbnail: 6rem;
+  --stars-width: 14.375rem;
+  --stars-height: 3.25rem;
+  --round: 3rem;
   color-scheme: dark;
   font-family: Inter, system-ui, sans-serif;
   line-height: 1.45;
@@ -521,4 +524,64 @@ button:disabled {
   .account-button {
     display: none;
   }
+}
+
+.rating,
+.rating-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+}
+
+.rating {
+  flex-direction: column;
+}
+
+.stars {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--stars-width);
+  max-width: 100%;
+  height: var(--stars-height);
+  font-size: 2.75rem;
+}
+
+.stars input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stars:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.star-picture {
+  position: relative;
+  display: inline-block;
+  color: var(--border);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.star-picture > span {
+  position: absolute;
+  overflow: hidden;
+  color: var(--accent);
+}
+
+button.round {
+  flex: none;
+  width: var(--round);
+  height: var(--round);
+  padding: 0;
+  border-radius: 50%;
 }
