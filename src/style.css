@@ -331,7 +331,9 @@ button:disabled {
 .bar a {
   display: flex;
   align-items: center;
+  flex-direction: column;
   justify-content: center;
+  gap: calc(var(--space) / 4);
   min-width: 5.5rem;
   min-height: var(--button);
   color: var(--muted);
@@ -351,11 +353,10 @@ button:disabled {
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 2rem;
   text-decoration: none;
 }
 
-.add span:last-child {
+.add span {
   display: none;
 }
 
@@ -464,7 +465,9 @@ button:disabled {
   }
 
   .bar a {
+    flex-direction: row;
     justify-content: flex-start;
+    gap: calc(var(--space) * 0.75);
     padding: 0 var(--space);
     border-radius: var(--radius-pill);
   }
@@ -483,11 +486,7 @@ button:disabled {
     font-weight: 600;
   }
 
-  .add span:first-child {
-    display: none;
-  }
-
-  .add span:last-child {
+  .add span {
     display: inline;
   }
 
@@ -498,6 +497,25 @@ button:disabled {
     margin: 0;
     padding: var(--space);
     border-right: 1px solid var(--line);
+  }
+
+  /* The drawing keeps only the button of the invitation here. */
+  .account section {
+    padding: 0;
+    background: none;
+  }
+
+  .account h2,
+  .account section > p {
+    display: none;
+  }
+
+  .account section > button {
+    width: 100%;
+    min-height: var(--target);
+    border-color: var(--border);
+    background: transparent;
+    color: var(--text);
   }
 
   .account-button {
