@@ -12,5 +12,6 @@
   "A recovery link works only once",
   "A recovery link is valid 7 days",
   "Only the owner can create a recovery link",
-  "The recovery page is accessible"
+  "The recovery page is accessible",
+  "A new owner code gives the owner back their account, once"
 ]
