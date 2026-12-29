@@ -8,7 +8,7 @@ type Address = { pathname: string; hash: string };
 
 type Tab = EventTarget & {
   location: URL | Location;
-  history: Pick<History, 'pushState' | 'replaceState'>;
+  history: Pick<History, 'pushState'>;
   scrollTo: (x: number, y: number) => void;
 };
 
@@ -37,7 +37,7 @@ export function followLinks(page: EventTarget, tab: Tab) {
     if (there.pathname === here.pathname && there.hash) return;
     click.preventDefault();
     // The screen already shown does not add a step to "back".
-    tab.history[there.href === here.href ? 'replaceState' : 'pushState'](null, '', there.href);
+    if (there.href !== here.href) tab.history.pushState(null, '', there.href);
     tab.scrollTo(0, 0);
     tab.dispatchEvent(new Event('popstate'));
   };

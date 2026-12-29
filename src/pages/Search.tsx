@@ -8,15 +8,12 @@ type State = { films?: Film[]; busy?: boolean; error?: string; retry?: boolean }
 // Refusals that the same search would get again.
 const final = ['query', 'tmdb-not-configured', 'tmdb-key'];
 
-export function Search({ memberId, onSessionChanged }: { memberId: string; onSessionChanged: () => void }) {
-  // The last results stay with this step of the history: "back" from a film finds them again. Only for who searched:
-  // the history of a shared computer outlives a sign-out.
-  const [kept] = useState(() => {
-    const step = history.state as { by: string; query: string; films: Film[] } | null;
-    return step?.by === memberId ? step : null;
-  });
-  const [query, setQuery] = useState(kept?.query ?? '');
-  const [{ films, busy, error, retry }, setState] = useState<State>({ films: kept?.films });
+/** What was last searched, held by the application while the person looks at a film of the results. */
+export type LastSearch = { current: { query: string; films: Film[] } | null };
+
+export function Search({ last, onSessionChanged }: { last: LastSearch; onSessionChanged: () => void }) {
+  const [query, setQuery] = useState(last.current?.query ?? '');
+  const [{ films, busy, error, retry }, setState] = useState<State>({ films: last.current?.films });
 
   async function search(event: FormEvent) {
     event.preventDefault();
@@ -24,8 +21,8 @@ export function Search({ memberId, onSessionChanged }: { memberId: string; onSes
     try {
       // By POST: the text is never part of an address.
       const { films } = await post<{ films: Film[] }>('/api/search', { query });
-      // Not on another screen's step, if the person left while it searched.
-      if (location.pathname === '/search') history.replaceState({ by: memberId, query, films }, '');
+      // Not if the person has gone to another screen while it searched.
+      if (location.pathname === '/search') last.current = { query, films };
       setState({ films });
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();

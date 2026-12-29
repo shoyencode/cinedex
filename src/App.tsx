@@ -7,7 +7,7 @@ import { About } from './pages/About';
 import { Diary } from './pages/Diary';
 import { Members, Profile } from './pages/Members';
 import { Register } from './pages/Register';
-import { Search } from './pages/Search';
+import { type LastSearch, Search } from './pages/Search';
 import { SignIn } from './pages/SignIn';
 import { AddViewing, ChangeViewing } from './pages/Viewing';
 
@@ -71,10 +71,26 @@ export function App() {
     document.title = memberId ? 'Profil · cinedex' : title ? `${title} · cinedex` : 'cinedex';
   }, [title, memberId]);
   const shown = useRef(path);
+  const lastSearch: LastSearch = useRef(null);
   useEffect(() => {
     if (shown.current === path) return;
     shown.current = path;
     document.querySelector('main')?.focus({ preventScroll: true });
+    // The results are kept for the way back from a film, and nowhere else.
+    if (path !== '/search' && !path.startsWith('/films/')) lastSearch.current = null;
+    // The page stays: ask again who is signed in, which another tab may have changed. Any other failure is left to
+    // the screen, so that a form being filled in is not lost.
+    get<Member>('/api/me').then(
+      (now) =>
+        setMember((before) => {
+          if (!before || before.id === now.id) return before;
+          lastSearch.current = null;
+          return now;
+        }),
+      (failure) => {
+        if (failure instanceof ApiError && failure.status === 401) setMember((before) => before && null);
+      },
+    );
   }, [path]);
 
   function screen() {
@@ -108,7 +124,7 @@ export function App() {
     }
     return (
       <>
-        {path === '/search' && <Search memberId={member.id} onSessionChanged={load} />}
+        {path === '/search' && <Search last={lastSearch} onSessionChanged={load} />}
         {path === '/about' && <About />}
         {path === '/members' && <Members onSessionChanged={load} />}
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
@@ -123,7 +139,8 @@ export function App() {
   const account = path === '/diary' || path === '/members';
   const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary'];
   return (
-    <div className={classes.filter(Boolean).join(' ')}>
+    // Another member starts with their own screens: nothing of the previous one stays.
+    <div key={member.id} className={classes.filter(Boolean).join(' ')}>
       <Navigation path={path} />
       <main tabIndex={-1}>
         {account && <AccountButton path={path} />}

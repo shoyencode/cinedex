@@ -22,7 +22,6 @@ function click(href: string, more: Partial<MouseEvent> = {}, attributes: string[
     location: new URL('https://cinedex.test/diary'),
     history: {
       pushState: (_: unknown, __: string, to?: string | URL | null) => moves.push(`push ${to}`),
-      replaceState: (_: unknown, __: string, to?: string | URL | null) => moves.push(`replace ${to}`),
     },
     scrollTo: () => {},
   });
@@ -40,7 +39,7 @@ function click(href: string, more: Partial<MouseEvent> = {}, attributes: string[
 
 test('a link of the application changes the screen without loading the page again', () => {
   expect(click('/members')).toEqual({ taken: true, moves: ['push https://cinedex.test/members'] });
-  expect(click('/diary').moves).toEqual(['replace https://cinedex.test/diary']);
+  expect(click('/diary')).toEqual({ taken: true, moves: [] });
 });
 
 test('the browser keeps the other links', () => {
