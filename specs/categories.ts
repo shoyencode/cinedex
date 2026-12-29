@@ -7,7 +7,9 @@ export const categories = (page: Page) => page.getByRole('list', { name: 'Mes ca
 /** From the diary: follows the link to the page of one's categories. */
 export async function openCategories(page: Page) {
   await page.goto('/diary');
-  await page.getByRole('link', { name: 'Mes catégories' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+  // The account and its links are drawn with the diary's title: no need to wait long for this one.
+  await page.getByRole('link', { name: 'Mes catégories' }).click({ timeout: 1000 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes catégories');
 }
 
