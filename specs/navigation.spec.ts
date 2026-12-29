@@ -53,7 +53,7 @@ test('Back from a film finds the search results again, even after choosing the c
   const search = page.getByRole('link', { name: 'Ajouter un film', exact: true });
   await search.click();
   await page.getByLabel('Titre du film').fill(lighthouse);
-  await page.getByRole('button', { name: 'Rechercher' }).click();
+  await page.getByLabel('Titre du film').press('Enter');
   await expect(results(page)).toContainText([lighthouse]);
 
   await search.click();

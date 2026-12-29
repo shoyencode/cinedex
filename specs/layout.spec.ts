@@ -11,7 +11,7 @@ async function searchManyFilms(page: Page) {
   await page.route('**/api/search', (route) => route.fulfill({ json: { films } }));
   await page.getByRole('link', { name: 'Ajouter un film', exact: true }).click();
   await page.getByLabel('Titre du film').fill('Film');
-  await page.getByRole('button', { name: 'Rechercher' }).click();
+  await page.getByLabel('Titre du film').press('Enter');
   await expect(page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(films.length);
 }
 
