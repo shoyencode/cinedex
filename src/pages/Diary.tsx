@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { type Entry, post, sentence, sessionIsStale } from '../api';
 import { Entries } from '../Entries';
 import { Loading } from '../Loading';
@@ -9,17 +9,6 @@ type Props = { onSessionChanged: () => void };
 export function Diary({ onSessionChanged }: Props) {
   const { data, error: failed, load } = useLoad<{ entries: Entry[] }>('/api/diary', onSessionChanged);
   const [error, setError] = useState('');
-
-  // Coming from another screen to the account: it exists and has its place only once the viewings arrive. Once, or
-  // every later reload of the diary would jump there again.
-  const jump = useRef(location.hash === '#account');
-  useEffect(() => {
-    if (!data || !jump.current) return;
-    jump.current = false;
-    const account = document.getElementById('account');
-    account?.scrollIntoView();
-    account?.focus();
-  }, [data]);
 
   async function act(action: () => Promise<void>) {
     setError('');

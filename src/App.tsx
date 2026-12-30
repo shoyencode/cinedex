@@ -29,6 +29,7 @@ const titles: Record<string, string> = {
   import: 'Importer depuis Letterboxd',
   data: 'Mes données',
   privacy: 'Confidentialité',
+  account: 'Mon compte',
   films: 'Ajouter au journal',
   entries: 'Modifier un visionnage',
 };
@@ -88,6 +89,7 @@ export function App() {
       '/import',
       '/data',
       '/privacy',
+      '/account',
     ].includes(path) ||
     !!filmId ||
     !!entryId ||
@@ -95,7 +97,9 @@ export function App() {
   useEffect(() => {
     if (member === null && !registering && path !== '/') navigate('/');
     if (member && !registering && !known) navigate('/diary');
-  }, [member, registering, path, known]);
+    // Old links and bookmarks: the account used to sit at the bottom of the diary.
+    if (member && path === '/diary' && address.hash === '#account') navigate('/account');
+  }, [member, registering, path, known, address.hash]);
 
   // A new screen without a new page: say its name, and start reading and tabbing from its top.
   const title = member && !registering ? (titles[path.split('/')[1] ?? ''] ?? '') : '';
@@ -170,6 +174,7 @@ export function App() {
     return (
       <>
         {path === '/search' && <Search last={lastSearch} onSessionChanged={load} />}
+        {path === '/account' && <Account member={member} onSignedOut={signedOut} onSessionChanged={load} />}
         {path === '/about' && <About />}
         {path === '/cards' && <Cards onSessionChanged={load} />}
         {path === '/categories' && <Categories onSessionChanged={load} />}
@@ -190,18 +195,17 @@ export function App() {
   }
 
   if (failed || !member || registering) return <main tabIndex={-1}>{screen()}</main>;
-  const account = path === '/diary' || path === '/members';
-  const text = ['/about', '/categories', '/devices', '/import', '/data', '/privacy'].includes(path);
-  const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary', text && 'on-text'];
+  const accountButton = path === '/diary' || path === '/members';
+  const text = ['/account', '/about', '/categories', '/devices', '/import', '/data', '/privacy'].includes(path);
+  const classes = ['shell', accountButton && 'has-account-button', text && 'on-text'];
   return (
     // Another member starts with their own screens: nothing of the previous one stays.
     <div key={member.id} className={classes.filter(Boolean).join(' ')}>
       <Navigation path={path} />
       <main tabIndex={-1}>
-        {account && <AccountButton path={path} />}
+        {accountButton && <AccountButton />}
         {screen()}
       </main>
-      <Account member={member} path={path} onSignedOut={signedOut} onSessionChanged={load} />
     </div>
   );
 }
