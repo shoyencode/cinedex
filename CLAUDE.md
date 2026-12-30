@@ -23,7 +23,7 @@ Agents develop this repository. A merge gate decides when a piece of work is don
 2. **Tests first.** A separate pull request adds one test per criterion to `specs/`, written from the user's point of view, and lists their titles in `specs/pending.json`. It only touches `specs/` and `docs/`, and may cover several missions. Start its description with `Refs #number`.
 3. **Then the code.** One pull request per mission writes the code and removes the titles from `specs/pending.json`. It changes no acceptance test. Start its description with `Closes #number`.
 4. Fill in the sections "Verified" and "Not verified" with what you really ran.
-5. Watch your pull request until it is merged. Fix what the gate reports: 3 reviews at most, then the mission is blocked.
+5. Watch your pull request until it is merged. Fix what the gate reports, in the same pull request: a new one for the same mission goes on with the same count. After 3 reviews that ask for a fix, push the last fix: only the owner's approval of that commit allows one more review.
 
 Stay under 400 lines per pull request, otherwise it waits for the owner's approval.
 
@@ -33,7 +33,7 @@ Stay under 400 lines per pull request, otherwise it waits for the owner's approv
 - `commands`: all of them must succeed on your code merged with `main`. The gate runs them itself;
 - `machines`: how many machines share the acceptance tests, 1 or 2. Each has 10 minutes;
 - `maxLines`: above it, the owner must approve;
-- `maxReviews`: number of reviews before the mission is blocked;
+- `maxReviews`: number of reviews that may ask for a fix before the owner must allow each new one. The pull requests of a mission that never merged count together;
 - `autoMerge`: `false` as long as the owner wants to approve everything.
 
 The gate always reads the version on `main`: changing it in your branch has no effect before the owner approves. Only the gate can write to `main`.
