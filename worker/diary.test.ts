@@ -68,7 +68,7 @@ test('fetches a film again after 5 months, and keeps it if TMDB cannot be asked'
 test('goes on refreshing when TMDB has removed a film', async () => {
   const { db, env } = setUp();
   await addViewing(env, 'author', viewing, now);
-  db.d1.prepare("INSERT INTO films VALUES (1, 'Gone', 'Gone', NULL, NULL, '[]', 0)").run();
+  db.d1.prepare("INSERT INTO films VALUES (1, 'Gone', 'Gone', NULL, NULL, '[]', 0, NULL)").run();
   db.d1.prepare('UPDATE films SET title = ?, fetched_at = 1 WHERE tmdb_id = ?').bind('Old title', filmId).run();
   await refreshOldest(env, now + filmLife);
   expect(db.rows('SELECT title FROM films ORDER BY tmdb_id')).toEqual([

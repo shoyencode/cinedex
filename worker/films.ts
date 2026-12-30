@@ -1,6 +1,6 @@
 // What we keep of a film, and for how long.
 import { Refused } from './auth/refused';
-import { clearFilms, findFilm, forgetFilm, saveFilm, staleFilms } from './data/diary';
+import { clearFilms, filmsToRenew, findFilm, forgetFilm, saveFilm, staleFilms } from './data/diary';
 import type { Env } from './env';
 import { filmFromTmdb, shown } from './tmdb';
 
@@ -32,9 +32,9 @@ export async function refreshFilms(env: Env, tmdbIds: number[], now: number, atM
   }
 }
 
-/** The daily task: refreshes the oldest films, then clears those still too old, whether anyone visits or not. */
+/** The daily task: refreshes the oldest films and those without a number of votes, then clears those still too old, whether anyone visits or not. */
 export async function keepFilms(env: Env, now: number) {
-  await refreshFilms(env, await staleFilms(env.DB, now - filmLife, perDay), now, perDay);
+  await refreshFilms(env, await filmsToRenew(env.DB, now - filmLife, perDay), now, perDay);
   await clearFilms(env.DB, now - filmLimit);
 }
 
