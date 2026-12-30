@@ -7,10 +7,10 @@ import type { Env } from './env';
 import { filmLife, refreshFilms } from './films';
 import { filmFromTmdb, shown } from './tmdb';
 
-const reviewLength = 5000;
+export const reviewLength = 5000;
 
 /** A date as "2026-03-12", that exists and is not after tomorrow (a member may be a time zone ahead). */
-function date(value: unknown, now: number) {
+export function watchedDate(value: unknown, now: number) {
   const text = typeof value === 'string' ? value : '';
   const time = /^\d{4}-\d{2}-\d{2}$/.test(text) ? Date.parse(text) : Number.NaN;
   const exists = !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
@@ -19,7 +19,7 @@ function date(value: unknown, now: number) {
 }
 
 /** From "3,5" or "3.5" stars to 7 half-stars. Empty: no rating. */
-function halfStars(value: unknown) {
+export function halfStars(value: unknown) {
   const text = typeof value === 'string' ? value.trim().replace(',', '.') : '';
   if (!text) return null;
   const halves = Number(text) * 2;
@@ -30,7 +30,7 @@ function halfStars(value: unknown) {
 function viewing(body: Record<string, unknown>, now: number) {
   const review = typeof body.review === 'string' ? body.review.trim() : '';
   if (review.length > reviewLength) throw new Refused(400, 'review');
-  return { watchedOn: date(body.watchedOn, now), rating: halfStars(body.rating), review };
+  return { watchedOn: watchedDate(body.watchedOn, now), rating: halfStars(body.rating), review };
 }
 
 /** The scores a request sets, in half-stars; null removes one. */
