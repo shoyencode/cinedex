@@ -1,1 +1,16 @@
-[]
+[
+  "A member finds the import in their account, with how to get the file from Letterboxd",
+  "Each row of diary.csv becomes a viewing with its date and note",
+  "reviews.csv adds the review to its viewing, whatever the order of the columns",
+  "Importing adds nothing twice, fills what is missing and replaces nothing the member wrote",
+  "A viewing that was deleted, or whose date changed, comes back with the next import",
+  "A film is found by its French, English or original title and its year, and never guessed",
+  "A row without a watched date, or that the diary refuses, is listed and the others are added",
+  "A file without the expected columns, or unreadable, is refused and adds nothing",
+  "A history of 500 rows goes through in several requests, with its progress shown",
+  "When TMDB has too many requests, the import waits, goes on and skips no row",
+  "When TMDB keeps refusing, the import stops with a message, and importing again finishes",
+  "An interrupted import says so, and importing again finishes the job",
+  "The file stays in the browser: only the columns needed are sent, and no copy is kept",
+  "A member imports into their own diary only, and a visitor imports nothing"
+]
