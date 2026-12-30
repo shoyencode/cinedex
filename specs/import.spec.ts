@@ -1,6 +1,6 @@
 import type { Page, Request } from '@playwright/test';
 import { save } from './cards';
-import { deleteViewing, entries, lighthouse, logViewing, midnight, openNewViewing } from './films';
+import { deleteViewing, entries, lighthouse, logViewing, midnight, openNewViewing, openViewing } from './films';
 import {
   csv,
   diaryColumns,
@@ -25,13 +25,18 @@ const clocks = 'La Saison des horloges';
 const march = /12 mars 2026|12\/03\/2026/;
 const entry = (page: Page, title: string) => entries(page).filter({ hasText: title });
 
-/** Invented films of distinct titles, with a row of diary.csv for each. */
-function many(count: number) {
+/**
+ * Invented films of distinct titles, with a row of diary.csv for each. With `english`, the name in the file is only
+ * the English title of the film: finding it may take a search in each language.
+ */
+function many(count: number, { english = false } = {}) {
   const films: Film[] = [];
   const rows: Row[] = [];
   for (let index = 1; index <= count; index += 1) {
-    const title = `Invented Reel ${String(index).padStart(4, '0')}`;
-    films.push({ title, year: 2001 });
+    const number = String(index).padStart(4, '0');
+    const title = `Invented Reel ${number}`;
+    const translated = { title: `Bobine inventée ${number}`, en: title, original: `Rullo inventato ${number}` };
+    films.push({ ...(english ? translated : { title }), year: 2001 });
     rows.push({ name: title, year: 2001, watched: '2026-03-12', rating: '3' });
   }
   return { films, rows };
@@ -119,6 +124,7 @@ test('Importing adds nothing twice, fills what is missing and replaces nothing t
     // Twice the same film on the same day: one viewing, and the second row only fills what the first lacks.
     { name: clocks, year: 2019, watched: '2026-01-05', rating: '1' },
     { name: clocks, year: 2019, watched: '2026-01-05', rating: '5', review: 'Second row.' },
+    { name: clocks, year: 2019, watched: '2026-01-05', review: 'Third row.' },
     // The same film another day is another viewing.
     { name: lighthouse, year: 1998, watched: '2026-04-20', rating: '5', rewatch: 'Yes' },
   ];
@@ -132,6 +138,7 @@ test('Importing adds nothing twice, fills what is missing and replaces nothing t
     await expect(entry(page, midnight)).toContainText('Written by hand.');
     await expect(entry(page, clocks)).toContainText(/1 (\/|sur) 5/);
     await expect(entry(page, clocks)).toContainText('Second row.');
+    await expect(entries(page).filter({ hasText: 'Third row.' })).toHaveCount(0);
     await expect(entries(page).filter({ hasText: 'Not this one.' })).toHaveCount(0);
   }
   // diary.csv has no review: the viewings added by hand only get the missing note.
@@ -143,6 +150,28 @@ test('Importing adds nothing twice, fills what is missing and replaces nothing t
   await check();
 });
 
+test('A viewing that was deleted, or whose date changed, comes back with the next import', async ({ page }) => {
+  await join(page);
+  const file = diaryCsv([
+    { name: lighthouse, year: 1998, watched: '2026-03-12', rating: '4' },
+    { name: midnight, year: 2007, watched: '2026-03-14', rating: '3' },
+  ]);
+  await importFile(page, file);
+  await openDiary(page);
+  await deleteViewing(page, lighthouse);
+  await expect(entries(page)).toHaveCount(1);
+  await openViewing(page, midnight);
+  await page.getByLabel('Date de visionnage').fill('2026-04-02');
+  await save(page);
+
+  await importFile(page, file);
+  await openDiary(page);
+  await expect(entries(page)).toHaveCount(3);
+  await expect(entry(page, lighthouse)).toContainText(march);
+  await expect(entry(page, midnight).filter({ hasText: /2 avril 2026|02\/04\/2026/ })).toHaveCount(1);
+  await expect(entry(page, midnight).filter({ hasText: /14 mars 2026|14\/03\/2026/ })).toHaveCount(1);
+});
+
 test('A film is found by its French, English or original title and its year, and never guessed', async ({ page }) => {
   const server = await joinWith(page, [
     { title: 'Le Verger des marées', en: 'The Orchard of Tides', original: 'Il frutteto delle maree', year: 2011 },
@@ -152,12 +181,17 @@ test('A film is found by its French, English or original title and its year, and
     { title: 'Port jumeau', en: 'Twin Harbour', year: 2003 },
     { title: 'Twin Harbour', year: 2003 },
     { title: 'Le Jardin de verre', en: 'The Glass Garden', year: 2016 },
+    { title: 'Été à Clairmont', year: 2012 },
   ]);
   const watched = '2026-03-12';
   await importFile(
     page,
     diaryCsv([
+      // The same film by its English, original and French titles, on three days.
       { name: 'The Orchard of Tides', year: 2011, watched },
+      { name: 'Il frutteto delle maree', year: 2011, watched: '2026-03-14' },
+      { name: 'Le Verger des marées', year: 2011, watched: '2026-03-15' },
+      { name: 'ete a clairmont', year: 2012, watched },
       // Neither the case, the accents nor the punctuation count.
       { name: 'la maison d’ambre', year: 2004, watched },
       { name: 'Echo', year: 2010, watched },
@@ -182,25 +216,32 @@ test('A film is found by its French, English or original title and its year, and
     await expect(listed.first()).toBeVisible();
   }
   const films = await server.rows('SELECT film_id AS id FROM diary_entries ORDER BY film_id');
-  expect(films.map((film) => film.id)).toEqual([1, 2, 4]);
+  expect(films.map((film) => film.id)).toEqual([1, 1, 1, 2, 4, 8]);
   await openDiary(page);
-  await expect(entry(page, 'Le Verger des marées')).toHaveCount(1);
+  await expect(entry(page, 'Le Verger des marées')).toHaveCount(3);
 });
 
 test('A row without a watched date, or that the diary refuses, is listed and the others are added', async ({
   page,
 }) => {
-  await join(page);
   const good = { name: lighthouse, year: 1998, watched: '2026-03-12', review: 'x'.repeat(5000) };
   const refused: Row[] = [
     { name: 'Without A Day', year: 2001, logged: '2026-03-12' },
     { name: 'Impossible Day', year: 2002, watched: '2026-02-30' },
     { name: 'Not Yet Seen', year: 2003, watched: '2999-01-01' },
     { name: 'Before Cinema', year: 2004, watched: '1700-01-01' },
+    // Tomorrow is the last day the diary takes.
+    { name: 'Later This Week', year: 2009, watched: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) },
     { name: 'Odd Note', year: 2005, watched: '2026-03-12', rating: '3.7' },
     { name: 'Too Many Stars', year: 2006, watched: '2026-03-12', rating: '6' },
+    { name: 'No Star At All', year: 2008, watched: '2026-03-12', rating: '0' },
     { name: midnight, year: 2007, watched: '2026-03-12', review: 'x'.repeat(5001) },
   ];
+  // TMDB knows every film named: only the date, the note or the review can refuse a row.
+  await joinWith(
+    page,
+    [...refused, good].map(({ name, year }) => ({ title: name, year: year ?? 0 })),
+  );
   await importFile(page, reviewsCsv([...refused, good]), 'reviews.csv');
   await expect(notImported(page)).toHaveCount(refused.length);
   for (const { name, year } of refused) {
@@ -222,6 +263,8 @@ test('A file without the expected columns, or unreadable, is refused and adds no
     );
   const files = [
     ...['Name', 'Year', 'Rating', 'Watched Date'].map(without),
+    // Another file of the export, which holds a name and an email address.
+    'Username,Email Address\r\nInvented,invented@example.com\r\n',
     // The export itself, not unzipped.
     'PK\u0003\u0004\u0000\u0000\u0008\u0000diary.csv\u0000\u0001\u0002',
     // Cut in the middle of a quoted text, after a row that reads well.
@@ -240,7 +283,7 @@ test('A file without the expected columns, or unreadable, is refused and adds no
 
 test('A history of 500 rows goes through in several requests, with its progress shown', async ({ page }) => {
   test.setTimeout(90_000);
-  const { films, rows } = many(500);
+  const { films, rows } = many(500, { english: true });
   const server = await joinWith(page, films);
   await openImport(page);
 
@@ -280,6 +323,24 @@ test('When TMDB has too many requests, the import waits, goes on and skips no ro
   expect(await server.rows('SELECT count(*) AS n FROM diary_entries')).toEqual([{ n: 60 }]);
   // Refused once, it does not press on: only the calls already on their way may still arrive.
   expect(server.callsWhileBusy()).toBeLessThanOrEqual(10);
+});
+
+test('When TMDB keeps refusing, the import stops with a message, and importing again finishes', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { films, rows } = many(30);
+  const server = await joinWith(page, films);
+  await openImport(page);
+  server.beBusy(10, Number.POSITIVE_INFINITY);
+  await send(page, diaryCsv(rows));
+  // It waits and tries again a few times before it gives up.
+  await expect(page.getByRole('alert')).toContainText(/réessayez|relancez/i, { timeout: 40_000 });
+  await expect(done(page)).toHaveCount(0);
+
+  server.beFree();
+  await importFile(page, diaryCsv(rows));
+  expect(await server.rows('SELECT count(DISTINCT film_id) AS films, count(*) AS n FROM diary_entries')).toEqual([
+    { films: 30, n: 30 },
+  ]);
 });
 
 test('An interrupted import says so, and importing again finishes the job', async ({ page }) => {
