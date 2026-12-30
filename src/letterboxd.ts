@@ -1,6 +1,6 @@
 // Reads the diary.csv and reviews.csv of Letterboxd's export, in the browser.
 
-// The names of the columns read. Not checked against a real export yet (issue #41): this is the only place to correct.
+// The names of the columns read, as one real export has them (issue #41).
 const columns = { name: 'Name', year: 'Year', watchedOn: 'Watched Date', rating: 'Rating', review: 'Review' };
 
 /** A row as it is sent to the server, which checks it. Nothing else of the file leaves the browser. */

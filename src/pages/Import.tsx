@@ -87,7 +87,8 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
         <li>Sur letterboxd.com, ouvrez « Settings », puis « Data », et choisissez « Export your data ».</li>
         <li>Décompressez le fichier .zip téléchargé.</li>
         <li>
-          Choisissez ici <b>diary.csv</b>, puis <b>reviews.csv</b> pour ajouter vos critiques.
+          Choisissez ici <b>diary.csv</b>, puis <b>reviews.csv</b> pour ajouter vos critiques. Prenez ceux de la racine,
+          pas ceux des dossiers «&nbsp;deleted&nbsp;» ou «&nbsp;orphaned&nbsp;».
         </li>
       </ol>
       <p className="muted">
@@ -120,7 +121,7 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
               // The list is shown once and never reordered, and two rows may be the same.
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
               <li key={index}>
-                <span>{`${row.name} (${row.year})`}</span>
+                <span>{row.year ? `${row.name} (${row.year})` : row.name}</span>
               </li>
             ))}
           </ul>
