@@ -1,0 +1,60 @@
+name: test-account
+run-name: Test account on staging, ${{ inputs.action }}
+
+# Opens or closes the one test account of the staging site. It never touches production, nor any other member.
+# To remove after the review of 2027-01-25: past that day, it only closes.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [open, close]
+      hash:
+        description: SHA-256 of the invitation, base64url. The invitation itself never leaves the agent that drew it.
+        required: false
+
+permissions: {}
+
+concurrency: test-account
+
+jobs:
+  door:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 3
+    environment: staging
+    steps:
+      - name: Open or close
+        env:
+          ACTION: ${{ inputs.action }}
+          HASH: ${{ inputs.hash }}
+          LAST: 2027-01-25T23:00:00Z
+          DATABASE: cinedex-staging-db
+          API: https://api.cloudflare.com/client/v4/accounts/${{ vars.CLOUDFLARE_ACCOUNT_ID }}/d1/database
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash # Also stops on a failure inside a pipe.
+        run: |
+          call() { curl -sS --fail-with-body --max-time 30 -H @<(printf 'authorization: Bearer %s' "$TOKEN") -H 'content-type: application/json' "$@"; }
+          id=$(call "$API?name=$DATABASE" | jq -er --arg name "$DATABASE" '.result[] | select(.name == $name) | .uuid')
+          # Fails unless Cloudflare says yes. Prints how many rows changed, never what they hold.
+          query() { jq -nc '{sql: $ARGS.positional[0], params: $ARGS.positional[1:]}' --args -- "$@" | call "$API/$id/query" -d @- | jq -er 'select(.success) | .result[0].meta.changes'; }
+
+          # Whatever a test account wrote goes with it. Nobody else has a value in test_until.
+          # The invitation first: after it nobody can join, and whoever joined before goes with the second one.
+          remove() {
+            query 'DELETE FROM invitations WHERE test_until <= CAST(? AS INTEGER)' "$1" > /dev/null
+            query 'DELETE FROM members WHERE test_until <= CAST(? AS INTEGER)' "$1" > /dev/null
+          }
+          if [ "$ACTION" != open ]; then remove 9999999999999; echo 'No test account is left.'; exit 0; fi
+
+          [[ "$HASH" =~ ^[A-Za-z0-9_-]{43}$ ]] || { echo 'This is not a hash. Nothing changed.'; exit 1; }
+          now=$(date +%s) last=$(date -d "$LAST" +%s)
+          [ "$now" -lt "$last" ] || { echo 'The trial is over: this only closes. Nothing changed.'; exit 1; }
+          end=$((now + 4 * 3600)); [ "$end" -lt "$last" ] || end=$last
+          remove "$((now * 1000))"
+          # expires_at = 0: if the code online does not know test_until, it refuses the invitation.
+          added=$(query "INSERT INTO invitations (token_hash, kind, expires_at, test_until) SELECT ?, 'join', 0, CAST(? AS INTEGER)
+            WHERE NOT EXISTS (SELECT 1 FROM members WHERE test_until IS NOT NULL)
+            AND NOT EXISTS (SELECT 1 FROM invitations WHERE test_until IS NOT NULL)" "$HASH" "$((end * 1000))")
+          [ "$added" -ge 1 ] || { echo 'A test account is already open. Close it first. Nothing changed.'; exit 1; }
+          echo "The invitation and the account work until $(date -u -d "@$end" +%FT%RZ)."

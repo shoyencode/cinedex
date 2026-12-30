@@ -92,6 +92,7 @@ export function Average({ value }: { value: number | null }) {
           <span className="star-input">
             <Stars value={value} />
           </span>
+          <p className="muted">La moyenne de vos catégories remplace votre note.</p>
         </div>
       )}
     </div>

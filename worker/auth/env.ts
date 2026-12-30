@@ -7,6 +7,8 @@ export type AuthEnv = {
   ORIGINS: string;
   /** Secret typed in the Cloudflare dashboard. Without it, nobody can become the owner. */
   OWNER_CODE?: string;
+  /** "1" where test accounts can be created: never in production. */
+  TEST_ACCOUNTS?: string;
   /** Mode "dev" only. */
   DEV_INVITATION?: string;
   DEV_OWNER_INVITATION?: string;

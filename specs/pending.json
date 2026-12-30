@@ -4,11 +4,5 @@
   "The side menu fits a short PC window and leaves the account to its screen",
   "On a phone, the account button opens the account screen, and going back works",
   "The old address of the account opens the account screen",
-  "The account screen is accessible, with an invitation link on it",
-  "The application describes itself to a phone that installs it",
-  "The icons of the installed application have the sizes they announce",
-  "The mark of the maskable icon stays in the safe zone",
-  "An iPhone gets an icon of its own",
-  "Every icon is an amber mark on the dark background",
-  "The owner setup and account recovery screens lead back to signing in"
+  "The account screen is accessible, with an invitation link on it"
 ]

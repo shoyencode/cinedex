@@ -43,8 +43,8 @@ function sentScores(body: Record<string, unknown>) {
 
 /**
  * The note of a viewing, and the statements that save its scores. With a score it is their average, rounded to the
- * nearest half star, a tie upwards; without any it is the one set by hand. A category that the request does not name
- * keeps its score.
+ * nearest half star, a tie upwards, and the one set by hand is kept aside; without any it is the one set by hand. A
+ * category that the request does not name keeps its score.
  */
 async function scored(
   db: D1Database,
@@ -53,9 +53,14 @@ async function scored(
   genreIds: string | null,
   sent: ReturnType<typeof sentScores>,
   byHand: number | null,
+  handRating: unknown,
+  before?: Pick<Entry, 'rating' | 'handRating'>,
 ) {
   const [categories, all] = await Promise.all([categoriesOf(db, memberId), scoresOf(db, memberId)]);
   const scores = new Map(all.filter((s) => s.entryId === entryId).map((s) => [s.categoryId, s.score]));
+  // With scores, the form sends the note to keep apart. One opened before it did sends none: what was there stays.
+  const had = scores.size ? before?.handRating : before?.rating;
+  const kept = handRating === undefined ? (byHand ?? had ?? null) : halfStars(handRating);
   const writes = sent.map(([id, score]) => {
     const category = categories.find((one) => one.id === id);
     if (!category) throw new Refused(404, 'category-unknown');
@@ -68,7 +73,10 @@ async function scored(
     return writeScore(db, entryId, memberId, id, score);
   });
   const total = [...scores.values()].reduce((sum, score) => sum + score, 0);
-  return { rating: scores.size ? Math.round(total / scores.size) : byHand, writes };
+  const note = scores.size
+    ? { rating: Math.round(total / scores.size), handRating: kept }
+    : { rating: byHand, handRating: null };
+  return { note, writes };
 }
 
 function toShown(entry: Entry, scores: Score[]) {
@@ -109,8 +117,8 @@ export async function addViewing(env: Env, memberId: string, body: Record<string
   if (!(await findFilm(env.DB, filmId))?.title) await saveFilm(env.DB, await filmFromTmdb(env, filmId), now);
   const id = crypto.randomUUID();
   const genreIds = (await findFilm(env.DB, filmId))?.genreIds ?? null;
-  const { rating, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating);
-  await createEntry(env.DB, id, memberId, filmId, { ...values, rating }, now, writes);
+  const { note, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating, body.handRating);
+  await createEntry(env.DB, id, memberId, filmId, { ...values, ...note }, now, writes);
   return { id };
 }
 
@@ -118,7 +126,9 @@ export async function ownViewing(env: Env, memberId: string, entryId: string) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
   const scores = (await scoresOf(env.DB, memberId)).filter((score) => score.entryId === entryId);
   const categories = await formCategories(env.DB, memberId, JSON.parse(entry.genreIds ?? '[]'), scores);
-  return { entry: toShown(entry, scores), categories };
+  // The note kept aside is for its author only: the diaries that members see of each other do not have it.
+  const handRating = entry.handRating === null ? null : entry.handRating / 2;
+  return { entry: { ...toShown(entry, scores), handRating }, categories };
 }
 
 export async function changeViewing(
@@ -130,8 +140,19 @@ export async function changeViewing(
 ) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
   const values = viewing(body, now);
-  const { rating, writes } = await scored(env.DB, memberId, entryId, entry.genreIds, sentScores(body), values.rating);
-  await updateEntry(env.DB, entryId, memberId, { ...values, rating }, now, writes);
+  const sent = sentScores(body);
+  const { genreIds } = entry;
+  const { note, writes } = await scored(
+    env.DB,
+    memberId,
+    entryId,
+    genreIds,
+    sent,
+    values.rating,
+    body.handRating,
+    entry,
+  );
+  await updateEntry(env.DB, entryId, memberId, { ...values, ...note }, now, writes);
   return {};
 }
 

@@ -8,11 +8,16 @@ const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const way = (page: Page) => page.getByRole('link', { name: title, exact: true });
 const createButton = (page: Page) => page.getByRole('button', { name: "Créer un lien d'invitation" });
 
+/** The link to the account screen. It is drawn with the screen around it: no need to wait long for it. */
+async function expectWay(page: Page) {
+  await expect(way(page)).toHaveAttribute('href', '/account', { timeout: 200 });
+}
+
 /** From the diary or the members screen: follows « Mon compte » to the screen of the account. */
 async function openScreen(page: Page) {
-  // The link is drawn with the screen, and the account asks nothing of the server: no need to wait long for either.
-  await way(page).click({ timeout: 1000 });
-  await expect(heading(page)).toHaveText(title, { timeout: 1000 });
+  await expectWay(page);
+  await way(page).click();
+  await expect(heading(page)).toHaveText(title);
 }
 
 test('One screen holds the name, the account screens and the way out', async ({ page }) => {
@@ -67,10 +72,11 @@ test('The server refuses an invitation to a member who is not the owner', async 
 test('The side menu fits a short PC window and leaves the account to its screen', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await join(page, ownerInvitationLink);
+  await expectWay(page);
 
   const menuFits = async () => {
     for (const name of ['Ajouter un film', 'Journal', 'Mes cartes', 'Membres', title]) {
-      await expect(page.getByRole('link', { name, exact: true })).toBeInViewport({ ratio: 1, timeout: 1000 });
+      await expect(page.getByRole('link', { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     // Nothing beside the screen itself has to be scrolled.
     const scrolling = await page.evaluate(
@@ -85,7 +91,9 @@ test('The side menu fits a short PC window and leaves the account to its screen'
     expect(scrolling).toBe(0);
   };
   await menuFits();
-  await expect(page.getByRole('link', { name: 'Mes appareils' })).toHaveCount(0);
+  for (const name of ['Mes catégories', 'Mes appareils', 'Importer depuis Letterboxd', 'Mes données']) {
+    await expect(page.getByRole('link', { name })).toHaveCount(0);
+  }
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toHaveCount(0);
   await expect(createButton(page)).toHaveCount(0);
 
@@ -120,8 +128,8 @@ test('The old address of the account opens the account screen', async ({ page })
   await join(page);
   await page.goto('/diary#account');
   await expect(heading(page)).toBeVisible();
-  await expect(heading(page)).toHaveText(title, { timeout: 1000 });
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/account$/, { timeout: 500 });
+  await expect(heading(page)).toHaveText(title);
 });
 
 test('The addresses of the account screens still open them', async ({ page }) => {

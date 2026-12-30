@@ -11,6 +11,8 @@ export type Entry = {
   film: Film;
   watchedOn: string | null;
   rating: number | null;
+  /** Only for one's own viewing: the note set by hand that category scores replace. */
+  handRating?: number | null;
   review: string;
   scores?: Score[];
 };

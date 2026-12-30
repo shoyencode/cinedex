@@ -8,10 +8,10 @@ import {
   codeWasUsed,
   createMember,
   createOwner,
-  invitationIsOpen,
   joinWithInvitation,
   type Member,
   nameIsTaken,
+  openInvitation,
   type Passkey,
   type Role,
 } from '../data/accounts';
@@ -29,6 +29,8 @@ export type Grant = {
   kind: 'invitation' | 'code' | 'dev';
   role: Role;
   hash: string;
+  /** A test account: the server names it, so that no answer says which names exist. */
+  test?: boolean;
   /** A new owner code when the owner exists: it gives them a passkey, and creates no account. */
   owner?: { id: string; name: string };
 };
@@ -43,8 +45,10 @@ export async function findGrant(env: AuthEnv, body: Record<string, unknown>, now
     if (invitation === env.DEV_OWNER_INVITATION) return { kind: 'dev', role: 'owner', hash: '' };
   }
   const tokenHash = await hash(invitation);
-  if (!(await invitationIsOpen(env.DB, tokenHash, now))) throw new Refused(410, 'invitation');
-  return { kind: 'invitation', role: 'member', hash: tokenHash };
+  const open = await openInvitation(env.DB, tokenHash, now);
+  const test = !!open && open.testUntil !== null;
+  if (!open || (test && env.TEST_ACCOUNTS !== '1')) throw new Refused(410, 'invitation');
+  return { kind: 'invitation', role: 'member', hash: tokenHash, test };
 }
 
 async function ownerGrant(env: AuthEnv, code: string): Promise<Grant> {
@@ -65,6 +69,8 @@ async function checkName(db: D1Database, value: unknown) {
   if (await nameIsTaken(db, name)) throw new Refused(409, 'name-taken');
   return name;
 }
+
+const testName = (invitation: string) => `Test ${invitation.slice(0, 12)}`;
 
 /** The id of the future member comes from the challenge, so both steps agree without trusting the browser. */
 async function memberId(challenge: string) {
@@ -91,8 +97,8 @@ export function passkeyOptions(
 }
 
 export async function registrationOptions(env: AuthEnv, body: Record<string, unknown>, now: number) {
-  const { owner } = await findGrant(env, body, now);
-  const name = owner ? owner.name : await checkName(env.DB, body.name);
+  const { owner, test, hash } = await findGrant(env, body, now);
+  const name = owner?.name ?? (test ? testName(hash) : await checkName(env.DB, body.name));
   const challenge = await newChallenge(env.DB, now);
   return passkeyOptions(env, { id: owner?.id ?? (await memberId(challenge)), name }, challenge);
 }
@@ -122,7 +128,7 @@ export async function verifyPasskey(
 export async function register(env: AuthEnv, body: Record<string, unknown>, now: number): Promise<Member> {
   const grant = await findGrant(env, body, now);
   // The typed name is ignored when the owner comes back: their account keeps its own.
-  const name = grant.owner ? grant.owner.name : await checkName(env.DB, body.name);
+  const name = grant.owner?.name ?? (grant.test ? testName(grant.hash) : await checkName(env.DB, body.name));
   const response = body.response as RegistrationResponseJSON;
   const challenge = await answeredChallenge(env.DB, response, now);
   const passkey = await verifyPasskey(env, response, challenge);

@@ -11,7 +11,9 @@ export async function openImport(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
   await openAccount(page);
   // Drawn with the rest of the account: no need to wait long for this one.
-  await page.getByRole('link', { name: importTitle }).click({ timeout: 1000 });
+  const link = page.getByRole('link', { name: importTitle });
+  await expect(link).toBeVisible({ timeout: 200 });
+  await link.click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(importTitle);
 }
 

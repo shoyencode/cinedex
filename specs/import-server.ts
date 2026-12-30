@@ -9,6 +9,7 @@ export type Film = { title: string; year: number; en?: string; original?: string
 const plain = (text: string) =>
   text
     .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .toLowerCase();
@@ -30,7 +31,7 @@ export async function tmdbServer(films: Film[]) {
   const calls: number[] = [];
   /** How many calls to TMDB each request to the application made. */
   const perRequest: number[] = [];
-  let busy: { after: number; until?: number } | undefined;
+  let busy: { after: number; duration: number; until?: number } | undefined;
   let refusedAt: number | undefined;
 
   const answer = (film: Film, id: number, language: string) => ({
@@ -78,7 +79,7 @@ export async function tmdbServer(films: Film[]) {
         const now = Date.now();
         calls.push(now);
         if (busy && calls.length > busy.after) {
-          busy.until ??= now + 1000;
+          busy.until ??= now + busy.duration;
           if (now < busy.until) {
             refusedAt ??= now;
             return Response.json({}, { status: 429, headers: { 'retry-after': '1' } });
@@ -129,9 +130,13 @@ export async function tmdbServer(films: Film[]) {
     return results;
   }
 
-  /** After this many calls, TMDB refuses every call for one second. */
-  const beBusy = (after: number) => {
-    busy = { after };
+  /** After this many calls, TMDB refuses every call for this long, asking each time to wait one second. */
+  const beBusy = (after: number, duration = 1000) => {
+    busy = { after, duration };
+  };
+  /** TMDB answers again. */
+  const beFree = () => {
+    busy = undefined;
   };
   /** How many calls arrived during the second that followed the first refusal, that one not counted. */
   const callsWhileBusy = () =>
@@ -139,7 +144,7 @@ export async function tmdbServer(films: Film[]) {
       ? undefined
       : calls.filter((at) => at >= (refusedAt as number)).filter((at) => at < (busy?.until ?? 0)).length - 1;
 
-  return { serve, rows, beBusy, callsWhileBusy, perRequest: () => perRequest, logs: () => printed.join('\n') };
+  return { serve, rows, beBusy, beFree, callsWhileBusy, perRequest: () => perRequest, logs: () => printed.join('\n') };
 }
 
 /** The tables and indexes that the migrations end with, one statement each. */
