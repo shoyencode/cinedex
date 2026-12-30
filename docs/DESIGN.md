@@ -57,7 +57,7 @@ Drawings of every screen and state: <https://claude.ai/artifact/2Tw1XvsYLPQnCBD4
 - **Viewing form.** Poster and title, rating, "Date de visionnage", "Critique", "Enregistrer".
 - **Delete.** The confirmation of the browser.
 - **My categories.** One card per category: name, genres or "Tous les genres", "Modifier" (the card becomes its form) and "Supprimer". Below, the form "Nouvelle catégorie": name, "Tous les genres" or "Certains genres" with a box per genre, "Créer la catégorie".
-- **Categories on a viewing.** Under "Mes catégories", the rating stars of each category that applies, with its name; a deleted one says "Catégorie supprimée". As soon as one has a note, "Moyenne : 3,5 / 5" and stars that cannot be set take the place of the note, at the same height. A member with no category sees the form as before. A viewing lists its scores, "Image : 4 / 5".
+- **Categories on a viewing.** Under "Mes catégories", the rating stars of each category that applies, with its name; a deleted one says "Catégorie supprimée". As soon as one has a note, "Moyenne : 3,5 / 5" and stars that cannot be set take the place of the note, with "La moyenne de vos catégories remplace votre note." under smaller stars, at the same height. The note set by hand comes back when every score is cleared. A member with no category sees the form as before. A viewing lists its scores, "Image : 4 / 5".
 
 ## Rating stars
 

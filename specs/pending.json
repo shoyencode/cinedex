@@ -1,7 +1,1 @@
-[
-  "Clearing the scores of a saved viewing gives back the note set by hand",
-  "Saving changed scores several times keeps the note set by hand",
-  "The note given back can be changed or removed, and the form shows what is saved",
-  "While there are category scores, the form says that their average replaces the note",
-  "The export holds the note set by hand that scores replaced, until the viewing is deleted"
-]
+[]
