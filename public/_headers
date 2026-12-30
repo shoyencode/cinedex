@@ -1,0 +1,6 @@
+# Headers of the static files. Those of the API are set in worker/api.ts.
+/*
+  Content-Security-Policy: default-src 'self'; img-src 'self' https://image.tmdb.org; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
