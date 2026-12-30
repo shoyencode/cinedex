@@ -1,5 +1,6 @@
 {
   "commands": ["npm ci --no-audit --no-fund", "npm run check"],
+  "machines": 2,
   "maxLines": 400,
   "maxReviews": 3,
   "autoMerge": true

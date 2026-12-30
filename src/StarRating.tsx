@@ -26,18 +26,33 @@ export const pointer = (pressed: { current: boolean }, onChange: (value: number)
   },
 });
 
+type Props = {
+  value: number;
+  onChange: (value: number) => void;
+  /** The name of a rating category; without it, the note of the viewing. */
+  category?: string;
+  deleted?: boolean;
+};
+
 /** Five stars in half steps. A native range lies over them, for the keyboard, touch and screen readers. */
-export function StarRating({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+export function StarRating({ value, onChange, category, deleted }: Props) {
   const pressed = useRef(false);
   const step = (by: number) => onChange(Math.min(5, Math.max(0, value + by)));
+  const Box = category ? 'fieldset' : 'div';
   return (
-    <div className="rating">
+    <Box className="rating">
+      {category && <legend className="sr">{category}</legend>}
       <p className="rating-head">
         <span aria-hidden="true">
-          Note <span className="muted">(facultative)</span>
+          {category ?? (
+            <>
+              Note <span className="muted">(facultative)</span>
+            </>
+          )}
         </span>
         <output>{spoken(value)}</output>
       </p>
+      {deleted && <p className="muted">Catégorie supprimée</p>}
       <div className="rating-row">
         <button type="button" className="round" aria-label="Baisser d'une demi-étoile" onClick={() => step(-0.5)}>
           −
@@ -50,7 +65,7 @@ export function StarRating({ value, onChange }: { value: number; onChange: (valu
             max={5}
             step={0.5}
             value={value}
-            aria-label="Note"
+            aria-label={category ? `Catégorie ${category}` : 'Note'}
             aria-valuetext={spoken(value)}
             onChange={(event) => onChange(Number(event.target.value))}
             {...pointer(pressed, onChange)}
@@ -60,6 +75,26 @@ export function StarRating({ value, onChange }: { value: number; onChange: (valu
           +
         </button>
       </div>
+    </Box>
+  );
+}
+
+/** The note that the category scores give: in place of the stars set by hand, and as tall. */
+export function Average({ value }: { value: number | null }) {
+  return (
+    <div className={value === null ? 'sr' : 'rating'}>
+      <p className="rating-head">
+        {value !== null && <span aria-hidden="true">Note</span>}
+        <span role="status">{value === null ? '' : `Moyenne : ${value.toLocaleString('fr-FR')} / 5`}</span>
+      </p>
+      {value !== null && (
+        <div className="average">
+          <span className="star-input">
+            <Stars value={value} />
+          </span>
+          <p className="muted">La moyenne de vos catégories remplace votre note.</p>
+        </div>
+      )}
     </div>
   );
 }

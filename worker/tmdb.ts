@@ -11,6 +11,7 @@ export type TmdbFilm = {
   releaseDate: string | null;
   posterPath: string | null;
   genreIds: number[];
+  voteCount: number | null;
 };
 
 type Answer = {
@@ -22,6 +23,7 @@ type Answer = {
   genre_ids?: number[];
   genres?: { id: number }[];
   adult?: boolean;
+  vote_count?: number;
 };
 
 function toFilm(answer: Answer): TmdbFilm {
@@ -32,13 +34,21 @@ function toFilm(answer: Answer): TmdbFilm {
     releaseDate: answer.release_date || null,
     posterPath: answer.poster_path ?? null,
     genreIds: answer.genre_ids ?? answer.genres?.map((genre) => genre.id) ?? [],
+    voteCount: answer.vote_count ?? null,
   };
+}
+
+/** TMDB has too many requests: `retryAfter` is how many seconds it asks to wait, within a minute. */
+export class TmdbBusy extends Refused {
+  constructor(readonly retryAfter: number) {
+    super(429, 'tmdb-busy');
+  }
 }
 
 async function ask<T>(env: Env, path: string, parameters: Record<string, string>): Promise<T> {
   const token = env.TMDB_API_READ_TOKEN?.trim();
   if (!token) throw new Refused(503, 'tmdb-not-configured');
-  const query = new URLSearchParams({ ...parameters, language: 'fr-FR' });
+  const query = new URLSearchParams({ ...parameters, language: parameters.language ?? 'fr-FR' });
   let response: Response;
   try {
     response = await fetch(`https://api.themoviedb.org/3/${path}?${query}`, {
@@ -53,7 +63,10 @@ async function ask<T>(env: Env, path: string, parameters: Record<string, string>
   if (!response.ok) {
     console.error(`TMDB answered ${response.status}`);
     // Too many requests: the member is asked to wait, and nothing is tried again here.
-    if (response.status === 429) throw new Refused(429, 'tmdb-busy');
+    if (response.status === 429) {
+      const wait = Number(response.headers.get('retry-after')) || 5;
+      throw new TmdbBusy(Math.min(Math.max(wait, 1), 60));
+    }
     throw new Refused(502, response.status === 401 ? 'tmdb-key' : 'tmdb');
   }
   return (await response.json()) as T;
@@ -61,9 +74,13 @@ async function ask<T>(env: Env, path: string, parameters: Record<string, string>
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export async function searchTmdb(env: Env, title: string): Promise<TmdbFilm[]> {
+export async function searchTmdb(env: Env, title: string, more: Record<string, string> = {}): Promise<TmdbFilm[]> {
   if (env.TMDB_FIXTURES === '1') return fixtures.filter((film) => plain(film.title).includes(plain(title)));
-  const { results } = await ask<{ results: Answer[] }>(env, 'search/movie', { query: title, include_adult: 'false' });
+  const { results } = await ask<{ results: Answer[] }>(env, 'search/movie', {
+    query: title,
+    include_adult: 'false',
+    ...more,
+  });
   return results.map(toFilm);
 }
 

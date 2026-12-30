@@ -17,9 +17,9 @@ export function checkOrigin(env: AuthEnv, request: Request) {
   if (!env.ORIGINS.split(' ').includes(request.headers.get('origin') ?? '')) throw new Refused(403, 'origin');
 }
 
-export async function readBody(request: Request): Promise<Record<string, unknown>> {
+export async function readBody(request: Request, longest = 20_000): Promise<Record<string, unknown>> {
   const text = await request.text();
-  if (text.length > 20_000) throw new Refused(413, 'too-large');
+  if (text.length > longest) throw new Refused(413, 'too-large');
   try {
     const body: unknown = JSON.parse(text || '{}');
     if (body && typeof body === 'object') return body as Record<string, unknown>;

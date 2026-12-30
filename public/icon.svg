@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="96 96 320 320">
   <title>Icon of the application</title>
-  <rect width="32" height="32" rx="7" fill="#1d4ed8" />
-  <path d="M9 17l5 5 9-12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="96" y="96" width="320" height="320" rx="70" fill="#0b0a0c" />
+  <rect x="156" y="116" width="200" height="280" rx="28" fill="#f5b83d"/>
+  <path d="M256 182L275.4 233.3L330.2 235.9L287.4 270.2L301.8 323.1L256 293L210.2 323.1L224.6 270.2L181.8 235.9L236.6 233.3Z" fill="#0b0a0c"/>
 </svg>

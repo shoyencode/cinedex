@@ -6,12 +6,18 @@ function poster(colour: string) {
   return `/fixture-posters/${colour.slice(1)}.svg`;
 }
 
-function film(tmdbId: number, title: string, releaseDate: string, posterPath: string | null): TmdbFilm {
-  return { tmdbId, title, originalTitle: title, releaseDate, posterPath, genreIds: [18] };
+function film(
+  tmdbId: number,
+  title: string,
+  releaseDate: string,
+  posterPath: string | null,
+  voteCount: number,
+): TmdbFilm {
+  return { tmdbId, title, originalTitle: title, releaseDate, posterPath, genreIds: [18], voteCount };
 }
 
 export const fixtures: TmdbFilm[] = [
-  film(900001, 'Le Phare de papier', '1998-05-06', poster('#1e3a8a')),
-  film(900002, 'Minuit à Valbrume', '2007-10-31', poster('#581c87')),
-  film(900003, 'La Saison des horloges', '2019-02-13', null),
+  film(900001, 'Le Phare de papier', '1998-05-06', poster('#1e3a8a'), 150),
+  film(900002, 'Minuit à Valbrume', '2007-10-31', poster('#581c87'), 12000),
+  film(900003, 'La Saison des horloges', '2019-02-13', null, 4500),
 ];

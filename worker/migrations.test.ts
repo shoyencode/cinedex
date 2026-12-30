@@ -1,0 +1,50 @@
+/// <reference types="node" />
+import { readdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { expect, test } from 'vitest';
+
+const folder = new URL('../migrations/', import.meta.url);
+const files = readdirSync(folder).sort();
+
+test('the rating categories leave every existing row as it was', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  const apply = (from: number, to: number) => {
+    for (const file of files.slice(from, to)) db.exec(readFileSync(new URL(file, folder), 'utf8'));
+  };
+  const before = files.indexOf('0003_categories.sql');
+  apply(0, before);
+  db.exec(`INSERT INTO members VALUES ('m', 'Camille', 'owner', 1);
+    INSERT INTO films (tmdb_id, title, fetched_at) VALUES (900001, 'Film', 1);
+    INSERT INTO diary_entries VALUES ('a', 'm', 900001, '2026-03-12', 7, 'app', NULL, 1),
+      ('b', 'm', 900001, NULL, NULL, 'app', NULL, 2);
+    INSERT INTO reviews VALUES ('a', 'Mine.', 1)`);
+  const rows = () =>
+    ['members', 'films', 'diary_entries', 'reviews'].map((table) => db.prepare(`SELECT * FROM ${table}`).all());
+  const kept = rows();
+
+  apply(before, before + 1);
+
+  expect(rows()).toEqual(kept);
+  expect(db.prepare('SELECT * FROM category_scores').all()).toEqual([]);
+});
+
+test('the number of votes leaves every existing film, rating and review as it was', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  const before = files.indexOf('0007_film_votes.sql');
+  for (const file of files.slice(0, before)) db.exec(readFileSync(new URL(file, folder), 'utf8'));
+  db.exec(`INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'Camille', 'owner', 1);
+    INSERT INTO films (tmdb_id, title, fetched_at) VALUES (900001, 'Film', 1);
+    INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, source, created_at)
+      VALUES ('a', 'm', 900001, '2026-03-12', 7, 'app', 1);
+    INSERT INTO reviews VALUES ('a', 'Mine.', 1)`);
+  const rows = () => ['diary_entries', 'reviews'].map((table) => db.prepare(`SELECT * FROM ${table}`).all());
+  const films = db.prepare('SELECT * FROM films').all();
+  const kept = rows();
+
+  db.exec(readFileSync(new URL('0007_film_votes.sql', folder), 'utf8'));
+
+  expect(rows()).toEqual(kept);
+  expect(db.prepare('SELECT * FROM films').all()).toEqual(films.map((film) => ({ ...film, vote_count: null })));
+});

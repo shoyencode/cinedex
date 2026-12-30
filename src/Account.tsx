@@ -42,8 +42,14 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
           {link && <CopyLink key={link} link={link} label="Lien d'invitation" />}
         </section>
       )}
+      <a href="/categories" aria-current={path === '/categories' ? 'page' : undefined}>
+        Mes catégories
+      </a>
       <a href="/devices" aria-current={path === '/devices' ? 'page' : undefined}>
         Mes appareils
+      </a>
+      <a href="/import" aria-current={path === '/import' ? 'page' : undefined}>
+        Importer depuis Letterboxd
       </a>
       <a href="/data" aria-current={path === '/data' ? 'page' : undefined}>
         Mes données
