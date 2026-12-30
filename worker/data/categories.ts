@@ -38,6 +38,18 @@ export async function createCategory(db: D1Database, id: string, memberId: strin
   await db.prepare(sql).bind(id, memberId, fields.name, fields.key, fields.genreIds, now).run();
 }
 
+/** All at once. A name the member already uses is skipped, even one taken just before. */
+export async function createCategories(
+  db: D1Database,
+  memberId: string,
+  list: (Fields & { id: string })[],
+  now: number,
+) {
+  const sql = `INSERT INTO categories (id, member_id, name, name_key, genre_ids, created_at) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT DO NOTHING`;
+  await db.batch(list.map((one) => db.prepare(sql).bind(one.id, memberId, one.name, one.key, one.genreIds, now)));
+}
+
 export async function updateCategory(db: D1Database, id: string, memberId: string, fields: Fields) {
   const sql = 'UPDATE categories SET name = ?, name_key = ?, genre_ids = ? WHERE id = ? AND member_id = ?';
   await db.prepare(sql).bind(fields.name, fields.key, fields.genreIds, id, memberId).run();

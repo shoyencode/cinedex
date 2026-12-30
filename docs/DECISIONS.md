@@ -2,6 +2,7 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- 2026-12-30: a share link of categories holds them itself, after `#`, and nothing is stored for it (issue #38): no table, no data, and it does not expire. It takes 50 categories at most, far above what a member makes, so that a written link cannot add thousands. The seven proposed categories are written in the code. To change them, `src/proposals.ts`; the limit, `sharedAtMost` in `worker/category-rules.ts`.
 - 2026-12-30: cards are read from the diary, never stored, so they add no member data and a change of TMDB's figure changes the rarity. The collection never calls TMDB; the daily task fetches missing numbers of votes. To change the thresholds, `rarities` in `worker/cards.ts`.
 - 2026-12-30: clearing every category score of a viewing gives back the note set by hand, if it had one, and otherwise leaves it « Sans note » (issue #84, correcting a rule of #37), as existing ratings are never lost or silently changed. To go back, change `specs/hand-note.spec.ts` and `scored` in `worker/diary.ts`.
 - 2026-12-30: an agent tries the staging site with an account limited to 4 hours, given by a workflow that receives only a hash, so no secret goes through a chat. On trial until 2027-01-25. To go back: run `test-account` with `close` first, or a test account left there becomes an ordinary member; then remove the workflow and what reads `test_until`. The two empty columns stay.

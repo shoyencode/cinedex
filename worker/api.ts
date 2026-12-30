@@ -3,7 +3,14 @@ import { exportAccount } from './auth/account';
 import { Refused } from './auth/refused';
 import { authRoute, checkOrigin, readBody } from './auth/routes';
 import { cardsOf } from './cards';
-import { addCategory, changeCategory, formCategories, myCategories, removeCategory } from './categories';
+import {
+  addCategory,
+  changeCategory,
+  formCategories,
+  importCategories,
+  myCategories,
+  removeCategory,
+} from './categories';
 import type { Member } from './data/accounts';
 import { listPasskeys } from './data/devices';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
@@ -18,7 +25,8 @@ type Handler = (member: Member) => unknown;
 /** What each address gives to a signed-in member, or nothing for an unknown address. */
 function memberRoute(env: Env, request: Request, pathname: string, now: number): Handler | undefined {
   const [, resource, id = '', action] = pathname.match(/^\/api\/([a-z]+)(?:\/([\w-]+))?(?:\/([a-z]+))?$/) ?? [];
-  const address = [request.method, resource, id && ':id', action].filter(Boolean).join(' ');
+  // `import` is the only word that stands where an id does.
+  const address = [request.method, resource, id && (id === 'import' ? id : ':id'), action].filter(Boolean).join(' ');
   switch (address) {
     case 'GET me':
       return (member) => member;
@@ -45,6 +53,8 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
       return (member) => myCategories(env.DB, member.id);
     case 'POST categories':
       return async (member) => addCategory(env.DB, member.id, await readBody(request), now);
+    case 'POST categories import':
+      return async (member) => importCategories(env.DB, member.id, await readBody(request), now);
     case 'POST categories :id':
       return async (member) => changeCategory(env.DB, member.id, id, await readBody(request));
     case 'POST categories :id delete':
