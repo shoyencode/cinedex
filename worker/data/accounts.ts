@@ -136,9 +136,12 @@ export async function renewSession(db: D1Database, hash: string, expiresAt: numb
   await db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(expiresAt, hash).run();
 }
 
-/** The test accounts whose time is over go, with all they wrote. */
+/** The test accounts whose time is over go, with all they wrote, and so do their invitations. */
 export async function deleteOldTests(db: D1Database, now: number) {
-  await db.prepare('DELETE FROM members WHERE test_until <= ?').bind(now).run();
+  await db.batch([
+    db.prepare('DELETE FROM members WHERE test_until <= ?').bind(now),
+    db.prepare('DELETE FROM invitations WHERE test_until <= ?').bind(now),
+  ]);
 }
 
 export async function deleteSession(db: D1Database, hash: string) {

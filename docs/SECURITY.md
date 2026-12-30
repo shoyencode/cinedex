@@ -15,7 +15,7 @@ To update before adding any data or access.
 | Review: text, date of last change | The diary | D1 `reviews` | As its entry | Until emptied, or its entry is deleted |
 | Rating category: name, genres, date of creation and of deletion | Rate films on what the member cares about | D1 `categories` | Its member; other signed-in members see the name beside a score they are shown. Only its member changes or deletes it, or rates with it | Until the account is deleted: a deleted category stays, so that past viewings keep their scores |
 | Category score of a viewing | The note of that viewing | D1 `category_scores` | As its entry | Until removed, or its entry is deleted |
-| Test account on staging: the time when it stops (`test_until`), empty for everybody else | An agent tries the staging site without seeing anybody | D1 `members`, `invitations` | The application only | 4 hours at most, then deleted with all it wrote when the workflow closes it, or by the daily task |
+| Test account on staging: the time when it stops (`test_until`), empty for everybody else | An agent tries the staging site without seeing anybody | D1 `members`, `invitations` | The application only | 4 hours at most, then deleted with all it wrote when the workflow closes it, or by the next daily task, up to a day later |
 | Hash of a used `OWNER_CODE` | The code never works twice | D1 `invitations` | The application only | Forever; linked to no person |
 
 

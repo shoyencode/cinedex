@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { respond } from '../api';
 import { deleteOldTests, joinWithInvitation } from '../data/accounts';
 import type { Env } from '../env';
@@ -15,7 +15,7 @@ const hour = 60 * 60 * 1000;
 const mark = 'Zebulon';
 
 /** A friend whose name, review and passkey all carry the mark, and a test account that joined by its invitation. */
-async function setUp(friends = true) {
+async function setUp(friends = true, answer = respond) {
   const { d1, rows } = testDatabase();
   const env = { DB: d1, RP_ID: 'example.test', ORIGINS: origin, TMDB_FIXTURES: '1', TEST_ACCOUNTS: '1' } as Env;
   const run = (sql: string) => d1.prepare(sql).run();
@@ -27,7 +27,9 @@ async function setUp(friends = true) {
     await run(`INSERT INTO passkeys VALUES ('${mark}-key', 'friend', 'k', 0, '', 0)`);
     await run("INSERT INTO diary_entries VALUES ('seen', 'friend', 900001, '2026-01-01', 8, 'app', NULL, 0)");
     await run(`INSERT INTO reviews VALUES ('seen', '${mark} was here', 0)`);
-    await run(`INSERT INTO categories VALUES ('taste', 'friend', '${mark} taste', 'taste', NULL, 0, NULL)`);
+    await run(
+      `INSERT INTO categories VALUES ('taste', 'friend', '${mark} taste', '${mark.toLowerCase()} taste', NULL, 0, NULL)`,
+    );
     await run("INSERT INTO category_scores VALUES ('seen', 'taste', 9)");
   }
   const link = await hash('link');
@@ -41,7 +43,7 @@ async function setUp(friends = true) {
   const ask = (address: string, body: object = {}, as = robot, at = now) => {
     const [method = '', path = ''] = address.split(' ');
     const init = { method, headers: { origin, cookie: as }, ...(method === 'POST' && { body: JSON.stringify(body) }) };
-    return respond(new Request(`${origin}/api/${path}`, init), env, at);
+    return answer(new Request(`${origin}/api/${path}`, init), env, at);
   };
   return { env, rows, ask, cookie };
 }
@@ -61,7 +63,7 @@ const addresses: Record<string, [string, object?]> = {
   'POST categories :id': ['POST categories/taste', { name: 'taken', genres: null }],
   'POST categories :id delete': ['POST categories/taste/delete'],
   'GET popular': ['GET popular'],
-  'POST search': ['POST search', { query: mark }],
+  'POST search': ['POST search', { query: 'phare' }],
   'POST entries': ['POST entries', { filmId: 900001, watchedOn: '2026-01-02', rating: null, review: '' }],
   'POST entries :id': ['POST entries/seen', { watchedOn: '2026-01-02', rating: null, review: 'taken' }],
   'POST entries :id delete': ['POST entries/seen/delete'],
@@ -85,7 +87,7 @@ test('no address is missing from this file', () => {
   const found = (code: string, pattern: RegExp) =>
     [...new Set([...code.matchAll(pattern)].map((name) => name[1]))].sort();
   expect(found(read('../api.ts'), /case '([^']+)'/g)).toEqual(Object.keys(addresses).sort());
-  // Nothing is answered before that list, but these.
+  // Nothing is answered before that list, but these. An address recognised by a pattern would not be seen here.
   expect(found(read('../api.ts'), /'(\/api\/[^']*)'/g)).toEqual(['/api/auth/', '/api/health']);
   const routes = read('./routes.ts');
   const named = /(?:case|route [!=]==|\[|, |startsWith\()\s*'([a-z][a-z/-]*)'(?=:|\)|,|\]| )/g;
@@ -97,17 +99,21 @@ test('no address is missing from this file', () => {
 
 test('a test account gets the same answers whether there are friends or not', async () => {
   const answers = async (friends: boolean) => {
-    const { ask } = await setUp(friends);
+    vi.resetModules();
+    const { respond: fresh } = await import('../api');
+    const { ask } = await setUp(friends, fresh);
     const all: Record<string, string> = {};
     const calls = [
       ...Object.values(addresses),
+      ['POST entries', { filmId: 900001, watchedOn: '2026-01-03', review: '', scores: { taste: '4' } }],
+      ...Object.values(addresses).filter(([address]) => address.startsWith('GET')),
       ...Object.entries(signIn).map(([route, body]) => [`POST auth/${route}`, body]),
     ];
     for (const [address, body] of calls as [string, object?][]) {
       const response = await ask(address, body);
       // What is drawn at random or dated: ids, challenges.
       const text = (await response.text()).replace(/"(id|challenge|createdAt)":"[^"]*"/g, '"$1":""');
-      all[address] = `${response.status} ${text}`;
+      all[`${Object.keys(all).length} ${address}`] = `${response.status} ${text}`;
     }
     return all;
   };
@@ -156,6 +162,9 @@ test('a test account stops at its time, then goes with all it wrote', async () =
   expect(copy).toContain('mine');
   expect(copy).not.toContain(mark);
   expect((await ask('GET me', {}, undefined, now + 2 * hour)).status).toBe(401);
+  // One that nobody used.
+  const unused = `INSERT INTO invitations (token_hash, kind, expires_at, test_until) VALUES ('unused', 'join', 0, ${now + hour})`;
+  await env.DB.prepare(unused).run();
   await deleteOldTests(env.DB, now + 2 * hour);
   expect(rows('SELECT id FROM members ORDER BY id')).toEqual([{ id: 'boss' }, { id: 'friend' }]);
   expect(rows('SELECT id FROM diary_entries')).toEqual([{ id: 'seen' }]);

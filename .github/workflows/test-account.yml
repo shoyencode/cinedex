@@ -37,7 +37,7 @@ jobs:
           call() { curl -sS --fail-with-body --max-time 30 -H @<(printf 'authorization: Bearer %s' "$TOKEN") -H 'content-type: application/json' "$@"; }
           id=$(call "$API?name=$DATABASE" | jq -er --arg name "$DATABASE" '.result[] | select(.name == $name) | .uuid')
           # Fails unless Cloudflare says yes. Prints how many rows changed, never what they hold.
-          query() { jq -nc '{sql: $ARGS.positional[0], params: $ARGS.positional[1:]}' --args "$@" | call "$API/$id/query" -d @- | jq -er 'select(.success) | .result[0].meta.changes'; }
+          query() { jq -nc '{sql: $ARGS.positional[0], params: $ARGS.positional[1:]}' --args -- "$@" | call "$API/$id/query" -d @- | jq -er 'select(.success) | .result[0].meta.changes'; }
 
           # Whatever a test account wrote goes with it. Nobody else has a value in test_until.
           remove() {
@@ -55,5 +55,5 @@ jobs:
           added=$(query "INSERT INTO invitations (token_hash, kind, expires_at, test_until) SELECT ?, 'join', 0, CAST(? AS INTEGER)
             WHERE NOT EXISTS (SELECT 1 FROM members WHERE test_until IS NOT NULL)
             AND NOT EXISTS (SELECT 1 FROM invitations WHERE test_until IS NOT NULL)" "$HASH" "$((end * 1000))")
-          [ "$added" = 1 ] || { echo 'A test account is already open. Close it first. Nothing changed.'; exit 1; }
+          [ "$added" -ge 1 ] || { echo 'A test account is already open. Close it first. Nothing changed.'; exit 1; }
           echo "The invitation and the account work until $(date -u -d "@$end" +%FT%RZ)."
