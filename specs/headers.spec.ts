@@ -1,6 +1,7 @@
 import type { APIResponse, Page, Response } from '@playwright/test';
 import { download, openMyData } from './account';
 import { entries, lighthouse, logViewing, openViewing, popular } from './films';
+import { diaryCsv, importFile } from './import';
 import { createInvitation, join, ownerInvitationLink } from './members';
 import { expect, test } from './support';
 
@@ -128,7 +129,17 @@ test('The browser refuses nothing on the screens of a member', async ({ page }) 
   await expect(entries(page)).toHaveCount(1);
   await expectImagesDrawn(page);
   await openViewing(page, lighthouse);
-  for (const screen of ['/search', '/members', '/about', '/devices', '/data', '/privacy']) {
+  for (const screen of [
+    '/search',
+    '/cards',
+    '/categories',
+    '/members',
+    '/about',
+    '/devices',
+    '/import',
+    '/data',
+    '/privacy',
+  ]) {
     await open(page, screen);
     await page.evaluate(() => document.fonts.ready);
     await expectImagesDrawn(page);
@@ -136,6 +147,9 @@ test('The browser refuses nothing on the screens of a member', async ({ page }) 
   await page.goto('/members');
   await page.getByRole('link', { name }).click();
   await expect(entries(page)).toHaveCount(1);
+
+  // The file of an import is read by the page itself.
+  await importFile(page, diaryCsv([{ name: lighthouse, year: 1998, watched: '2026-02-01', rating: '4' }]));
 
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
