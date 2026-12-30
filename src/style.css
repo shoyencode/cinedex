@@ -82,8 +82,8 @@
   --round: 3rem;
   --bar: 5.25rem;
   --rail: 16.5rem;
-  /* On a large screen: the name and the three screens, at the top of the left column. */
-  --rail-head: 17.5rem;
+  /* On a large screen: the name and the four screens, at the top of the left column. */
+  --rail-head: 21.25rem;
   --column: 44rem;
   --thumbnail: 6rem;
   --shadow: 0 1.25rem 3.125rem rgb(0 0 0 / 60%);
@@ -450,7 +450,7 @@ main:focus {
   flex-direction: column;
   justify-content: center;
   gap: calc(var(--space) / 4);
-  min-width: 5.5rem;
+  min-width: 4.5rem;
   min-height: var(--button);
   color: var(--muted);
   font-weight: 500;
@@ -614,6 +614,59 @@ main:focus {
   aspect-ratio: 2 / 3;
   border-radius: var(--radius-poster);
   background: var(--surface-raised);
+}
+
+/* The collection: two cards a row on a phone. Every rarity is written; the marks and the frame only repeat it. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space);
+  padding: 0;
+  list-style: none;
+}
+
+.cards li {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) / 4);
+  padding: calc(var(--space) * 0.625);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.cards li.very-rare {
+  border-color: var(--accent);
+}
+
+.cards li.unknown {
+  border: 1px dashed var(--border);
+}
+
+.cards p {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.cards .rarity {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(var(--space) * 0.375);
+  font-weight: 600;
+}
+
+.rarity span {
+  white-space: nowrap;
+}
+
+.marks {
+  color: var(--accent);
+}
+
+.cards.placeholders div {
+  aspect-ratio: 5 / 9;
+  border-radius: var(--radius-card);
 }
 
 .empty {
@@ -788,6 +841,89 @@ button.round {
   font-size: 1.5rem;
 }
 
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.viewing h2 {
+  margin: 0;
+}
+
+/* Smaller stars than those that can be set, so that the sentence under them keeps the height of the note. */
+.average {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: var(--button);
+  text-align: center;
+}
+
+.average .star-input {
+  --stars-width: 9rem;
+  height: 2rem;
+}
+
+.average p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.25rem;
+}
+
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  padding: 0;
+  list-style: none;
+}
+
+.categories li,
+.category-form {
+  padding: var(--space);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.categories h2,
+.categories p,
+.category-form h2 {
+  margin: 0;
+}
+
+.genres {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  column-gap: var(--space);
+}
+
+.category-form {
+  max-width: none;
+}
+
+.categories .category-form {
+  margin: 0;
+  padding: 0;
+}
+
+/* A radio or a checkbox: its words beside it, and the whole line to touch. */
+label.choice {
+  flex-direction: row;
+  align-items: center;
+  min-height: var(--target);
+}
+
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
 /* The form of a viewing has no bar on a phone: its own button leads back. While it loads or fails, the bar stays. */
 @media (max-width: 59.99rem) {
   .shell:has(.viewing) {
@@ -905,7 +1041,8 @@ button.round {
     display: none;
   }
 
-  .films {
+  .films,
+  .cards {
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   }
 

@@ -1,3 +1,4 @@
+import { findCategory } from '../data/categories';
 import { findEntry } from '../data/diary';
 import { Refused } from './refused';
 import { currentSession } from './session';
@@ -18,4 +19,9 @@ export async function requireOwnEntry(db: D1Database, entryId: string, memberId:
   const entry = await findEntry(db, entryId);
   if (entry?.memberId !== memberId) throw new Refused(404, 'entry-unknown');
   return entry;
+}
+
+/** A category that this member may change or delete: their own, and not deleted yet. */
+export async function requireOwnCategory(db: D1Database, categoryId: string, memberId: string) {
+  if (!(await findCategory(db, categoryId, memberId))) throw new Refused(404, 'category-unknown');
 }

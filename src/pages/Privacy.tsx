@@ -5,14 +5,14 @@ export function Privacy() {
       <h1>Confidentialité</h1>
       <h2>Ce que cinedex garde</h2>
       <p>
-        Votre nom affiché, la partie publique de vos clés d'accès, vos visionnages, vos notes et vos critiques. Un
-        cookie vous garde connecté. Ni adresse e-mail, ni vrai nom, ni date de naissance, ni adresse IP, ni mesure
-        d'audience.
+        Votre nom affiché, la partie publique de vos clés d'accès, vos visionnages, vos notes, vos catégories de
+        notation et vos critiques. Un cookie vous garde connecté. Ni adresse e-mail, ni vrai nom, ni date de naissance,
+        ni adresse IP, ni mesure d'audience.
       </p>
       <h2>Qui le voit</h2>
       <p>
-        Les membres connectés voient votre nom, votre journal, vos notes et vos critiques. La personne qui héberge
-        cinedex a accès à la base de données, chez Cloudflare.
+        Les membres connectés voient votre nom, votre journal, vos notes (avec le nom de vos catégories) et vos
+        critiques. La personne qui héberge cinedex a accès à la base de données, chez Cloudflare.
       </p>
       <p>
         Les affiches sont chargées directement depuis TMDB, qui voit l'adresse IP de votre appareil. Le texte de vos
