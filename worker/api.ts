@@ -27,9 +27,9 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
     case 'GET diary':
       return async (member) => ({ entries: await diaryOf(env, member.id, now) });
     case 'GET members':
-      return () => members(env);
+      return (member) => members(env, member.id);
     case 'GET members :id':
-      return () => profile(env, id, now);
+      return (member) => profile(env, id, member.id, now);
     case 'GET films :id':
       return async (member) => {
         const { film, genreIds } = await filmPage(env, Number(id), now);
