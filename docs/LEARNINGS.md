@@ -6,3 +6,4 @@ One line per trap: what misleads, and what to do instead. A trap that comes back
 - Opening an `/api/` address as a page shows the application, not the API (`notFoundHandling: 'single-page-application'`). Call the API with `fetch`, never through a plain link or a form; a download needs the same care.
 - In a browser test, `request.headers()` includes the cookie: replayed as is by another member, it still acts as its author. Remove the cookie before sending it again.
 - A test listed in `specs/pending.json` can pass before its screen exists, through a redirect to another screen: it then turns the checks red. Remove its title and say what it does not check.
+- A deployment applies the migrations before the code: if the code then fails or is rolled back, the older code ignores a limit held in a new column. Write such a row so that the older code refuses it.

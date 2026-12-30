@@ -115,11 +115,10 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
-      {!setup && (
-        <a className="switch" href="/">
-          Se connecter
-        </a>
-      )}
+      {/* In the installed application there is no address bar to leave by. */}
+      <a className="switch" href="/">
+        Se connecter
+      </a>
     </div>
   );
 }

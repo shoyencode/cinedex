@@ -10,11 +10,5 @@
   "When TMDB has too many requests, the import waits, goes on and skips no row",
   "An interrupted import says so, and importing again finishes the job",
   "The file stays in the browser: only the columns needed are sent, and no copy is kept",
-  "A member imports into their own diary only, and a visitor imports nothing",
-  "The application describes itself to a phone that installs it",
-  "The icons of the installed application have the sizes they announce",
-  "The mark of the maskable icon stays in the safe zone",
-  "An iPhone gets an icon of its own",
-  "Every icon is an amber mark on the dark background",
-  "The owner setup and account recovery screens lead back to signing in"
+  "A member imports into their own diary only, and a visitor imports nothing"
 ]
