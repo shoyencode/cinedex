@@ -17,8 +17,8 @@ function today() {
 /** Adds a viewing of a film to the diary, or changes one. */
 function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormProps) {
   const [watchedOn, setWatchedOn] = useState(entry ? (entry.watchedOn ?? '') : today());
-  // The note of a viewing saved with scores was their average: it is not one set by hand.
-  const [rating, setRating] = useState(entry?.scores?.length ? 0 : (entry?.rating ?? 0));
+  // The note of a viewing saved with scores is their average: the one set by hand was kept aside.
+  const [rating, setRating] = useState((entry?.scores?.length ? entry.handRating : entry?.rating) ?? 0);
   const [scores, setScores] = useState(() => Object.fromEntries(categories.map((c) => [c.id, c.score ?? 0])));
   const [review, setReview] = useState(entry?.review ?? '');
   const [busy, setBusy] = useState(false);
@@ -43,7 +43,8 @@ function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormPro
       await post(address, {
         filmId: film.id,
         watchedOn,
-        rating: average === null ? text(rating) : '',
+        // Sent with scores too, for the server to keep it.
+        rating: text(rating),
         scores: Object.fromEntries(Object.entries(scores).map(([id, score]) => [id, text(score)])),
         review,
       });

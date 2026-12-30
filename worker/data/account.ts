@@ -37,13 +37,14 @@ export async function memberRows(db: D1Database, memberId: string) {
       releaseDate: string | null;
       watchedOn: string | null;
       rating: number | null;
+      handRating: number | null;
       source: string;
       createdAt: number;
       review: string | null;
       reviewUpdatedAt: number | null;
     }>(
       `SELECT e.id AS entryId, f.tmdb_id AS filmId, f.title, f.release_date AS releaseDate, e.watched_on AS watchedOn, e.rating,
-       e.source, e.created_at AS createdAt, r.body AS review, r.updated_at AS reviewUpdatedAt
+       e.hand_rating AS handRating, e.source, e.created_at AS createdAt, r.body AS review, r.updated_at AS reviewUpdatedAt
        FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN reviews r ON r.entry_id = e.id
        WHERE e.member_id = ? ORDER BY e.watched_on, e.created_at`,
       memberId,

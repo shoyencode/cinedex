@@ -25,12 +25,14 @@ export async function exportAccount(db: D1Database, memberId: string) {
       createdAt: date(createdAt),
       deletedAt: date(deletedAt),
     })),
-    diary: diary.map(({ entryId, ...entry }) => ({
+    diary: diary.map(({ entryId, handRating, ...entry }) => ({
       ...entry,
       categoryScores: scores
         .filter((score) => score.entryId === entryId)
         .map(({ category, score }) => ({ category, score: score / 2 })),
       rating: entry.rating === null ? null : entry.rating / 2,
+      // Kept while category scores replace it.
+      ratingSetByHand: handRating === null ? null : handRating / 2,
       createdAt: date(entry.createdAt),
       reviewUpdatedAt: date(entry.reviewUpdatedAt),
     })),

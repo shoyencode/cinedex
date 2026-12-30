@@ -43,8 +43,8 @@ function sentScores(body: Record<string, unknown>) {
 
 /**
  * The note of a viewing, and the statements that save its scores. With a score it is their average, rounded to the
- * nearest half star, a tie upwards; without any it is the one set by hand. A category that the request does not name
- * keeps its score.
+ * nearest half star, a tie upwards, and the one set by hand is kept aside; without any it is the one set by hand. A
+ * category that the request does not name keeps its score.
  */
 async function scored(
   db: D1Database,
@@ -68,7 +68,10 @@ async function scored(
     return writeScore(db, entryId, memberId, id, score);
   });
   const total = [...scores.values()].reduce((sum, score) => sum + score, 0);
-  return { rating: scores.size ? Math.round(total / scores.size) : byHand, writes };
+  const note = scores.size
+    ? { rating: Math.round(total / scores.size), handRating: byHand }
+    : { rating: byHand, handRating: null };
+  return { note, writes };
 }
 
 function toShown(entry: Entry, scores: Score[]) {
@@ -109,8 +112,8 @@ export async function addViewing(env: Env, memberId: string, body: Record<string
   if (!(await findFilm(env.DB, filmId))?.title) await saveFilm(env.DB, await filmFromTmdb(env, filmId), now);
   const id = crypto.randomUUID();
   const genreIds = (await findFilm(env.DB, filmId))?.genreIds ?? null;
-  const { rating, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating);
-  await createEntry(env.DB, id, memberId, filmId, { ...values, rating }, now, writes);
+  const { note, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating);
+  await createEntry(env.DB, id, memberId, filmId, { ...values, ...note }, now, writes);
   return { id };
 }
 
@@ -118,7 +121,9 @@ export async function ownViewing(env: Env, memberId: string, entryId: string) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
   const scores = (await scoresOf(env.DB, memberId)).filter((score) => score.entryId === entryId);
   const categories = await formCategories(env.DB, memberId, JSON.parse(entry.genreIds ?? '[]'), scores);
-  return { entry: toShown(entry, scores), categories };
+  // The note kept aside is for its author only: the diaries that members see of each other do not have it.
+  const handRating = entry.handRating === null ? null : entry.handRating / 2;
+  return { entry: { ...toShown(entry, scores), handRating }, categories };
 }
 
 export async function changeViewing(
@@ -130,8 +135,8 @@ export async function changeViewing(
 ) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
   const values = viewing(body, now);
-  const { rating, writes } = await scored(env.DB, memberId, entryId, entry.genreIds, sentScores(body), values.rating);
-  await updateEntry(env.DB, entryId, memberId, { ...values, rating }, now, writes);
+  const { note, writes } = await scored(env.DB, memberId, entryId, entry.genreIds, sentScores(body), values.rating);
+  await updateEntry(env.DB, entryId, memberId, { ...values, ...note }, now, writes);
   return {};
 }
 
