@@ -1,5 +1,7 @@
 import { requireOwnEntry } from './auth/access';
 import { Refused } from './auth/refused';
+import { applies, formCategories } from './categories';
+import { categoriesOf, type Score, scoresOf, writeScore } from './data/categories';
 import { createEntry, deleteEntry, type Entry, entriesOf, findFilm, saveFilm, updateEntry } from './data/diary';
 import type { Env } from './env';
 import { filmLife, refreshFilms } from './films';
@@ -31,13 +33,59 @@ function viewing(body: Record<string, unknown>, now: number) {
   return { watchedOn: date(body.watchedOn, now), rating: halfStars(body.rating), review };
 }
 
-function toShown(entry: Entry) {
+/** The scores a request sets, in half-stars; null removes one. */
+function sentScores(body: Record<string, unknown>) {
+  return Object.entries(body.scores ?? {}).map(([id, value]) => {
+    if (typeof value !== 'string') throw new Refused(400, 'rating');
+    return [id, halfStars(value)] as const;
+  });
+}
+
+/**
+ * The note of a viewing, and the statements that save its scores. With a score it is their average, rounded to the
+ * nearest half star, a tie upwards; without any it is the one set by hand. A category that the request does not name
+ * keeps its score.
+ */
+async function scored(
+  db: D1Database,
+  memberId: string,
+  entryId: string,
+  genreIds: string | null,
+  sent: ReturnType<typeof sentScores>,
+  byHand: number | null,
+) {
+  const [categories, all] = await Promise.all([categoriesOf(db, memberId), scoresOf(db, memberId)]);
+  const scores = new Map(all.filter((s) => s.entryId === entryId).map((s) => [s.categoryId, s.score]));
+  const writes = sent.map(([id, score]) => {
+    const category = categories.find((one) => one.id === id);
+    if (!category) throw new Refused(404, 'category-unknown');
+    if (score === null) scores.delete(id);
+    else {
+      const open = category.deletedAt === null && applies(category, JSON.parse(genreIds ?? '[]'));
+      if (!open && !scores.has(id)) throw new Refused(400, 'category-closed');
+      scores.set(id, score);
+    }
+    return writeScore(db, entryId, memberId, id, score);
+  });
+  const total = [...scores.values()].reduce((sum, score) => sum + score, 0);
+  return { rating: scores.size ? Math.round(total / scores.size) : byHand, writes };
+}
+
+function toShown(entry: Entry, scores: Score[]) {
   return {
     id: entry.id,
     film: shown(entry),
     watchedOn: entry.watchedOn,
     rating: entry.rating === null ? null : entry.rating / 2,
     review: entry.review ?? '',
+    scores: scores
+      .filter((score) => score.entryId === entry.id)
+      .map(({ categoryId, name, score, deletedAt }) => ({
+        id: categoryId,
+        name,
+        score: score / 2,
+        deleted: deletedAt !== null,
+      })),
   };
 }
 
@@ -49,21 +97,28 @@ export async function diaryOf(env: Env, memberId: string, now: number) {
     await refreshFilms(env, stale, now);
     entries = await entriesOf(env.DB, memberId);
   }
-  return entries.map(toShown);
+  const scores = await scoresOf(env.DB, memberId);
+  return entries.map((entry) => toShown(entry, scores));
 }
 
 export async function addViewing(env: Env, memberId: string, body: Record<string, unknown>, now: number) {
   const filmId = body.filmId;
   if (typeof filmId !== 'number' || !Number.isSafeInteger(filmId) || filmId < 1) throw new Refused(400, 'film');
   const values = viewing(body, now);
+  const sent = sentScores(body);
   if (!(await findFilm(env.DB, filmId))?.title) await saveFilm(env.DB, await filmFromTmdb(env, filmId), now);
   const id = crypto.randomUUID();
-  await createEntry(env.DB, id, memberId, filmId, values, now);
+  const genreIds = (await findFilm(env.DB, filmId))?.genreIds ?? null;
+  const { rating, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating);
+  await createEntry(env.DB, id, memberId, filmId, { ...values, rating }, now, writes);
   return { id };
 }
 
 export async function ownViewing(env: Env, memberId: string, entryId: string) {
-  return toShown(await requireOwnEntry(env.DB, entryId, memberId));
+  const entry = await requireOwnEntry(env.DB, entryId, memberId);
+  const scores = (await scoresOf(env.DB, memberId)).filter((score) => score.entryId === entryId);
+  const categories = await formCategories(env.DB, memberId, JSON.parse(entry.genreIds ?? '[]'), scores);
+  return { entry: toShown(entry, scores), categories };
 }
 
 export async function changeViewing(
@@ -73,8 +128,10 @@ export async function changeViewing(
   body: Record<string, unknown>,
   now: number,
 ) {
-  await requireOwnEntry(env.DB, entryId, memberId);
-  await updateEntry(env.DB, entryId, memberId, viewing(body, now), now);
+  const entry = await requireOwnEntry(env.DB, entryId, memberId);
+  const values = viewing(body, now);
+  const { rating, writes } = await scored(env.DB, memberId, entryId, entry.genreIds, sentScores(body), values.rating);
+  await updateEntry(env.DB, entryId, memberId, { ...values, rating }, now, writes);
   return {};
 }
 

@@ -9,7 +9,7 @@ export async function memberRows(db: D1Database, memberId: string) {
         .bind(...values)
         .all<T>()
     ).results;
-  const [profile, passkeys, sessions, links, diary] = await Promise.all([
+  const [profile, passkeys, sessions, links, diary, categories, scores] = await Promise.all([
     all<{ id: string; name: string; role: string; createdAt: number }>(
       'SELECT id, display_name AS name, role, created_at AS createdAt FROM members WHERE id = ?',
       memberId,
@@ -31,6 +31,7 @@ export async function memberRows(db: D1Database, memberId: string) {
       memberId,
     ),
     all<{
+      entryId: string;
       filmId: number;
       title: string | null;
       releaseDate: string | null;
@@ -41,14 +42,24 @@ export async function memberRows(db: D1Database, memberId: string) {
       review: string | null;
       reviewUpdatedAt: number | null;
     }>(
-      `SELECT f.tmdb_id AS filmId, f.title, f.release_date AS releaseDate, e.watched_on AS watchedOn, e.rating,
+      `SELECT e.id AS entryId, f.tmdb_id AS filmId, f.title, f.release_date AS releaseDate, e.watched_on AS watchedOn, e.rating,
        e.source, e.created_at AS createdAt, r.body AS review, r.updated_at AS reviewUpdatedAt
        FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN reviews r ON r.entry_id = e.id
        WHERE e.member_id = ? ORDER BY e.watched_on, e.created_at`,
       memberId,
     ),
+    all<{ name: string; genreIds: string | null; createdAt: number; deletedAt: number | null }>(
+      `SELECT name, genre_ids AS genreIds, created_at AS createdAt, deleted_at AS deletedAt
+       FROM categories WHERE member_id = ? ORDER BY created_at, rowid`,
+      memberId,
+    ),
+    all<{ entryId: string; category: string; score: number }>(
+      `SELECT s.entry_id AS entryId, c.name AS category, s.score FROM category_scores s
+       JOIN categories c ON c.id = s.category_id WHERE c.member_id = ? ORDER BY c.created_at, c.rowid`,
+      memberId,
+    ),
   ]);
-  return { profile: profile[0], passkeys, sessions, links, diary };
+  return { profile: profile[0], passkeys, sessions, links, diary, categories, scores };
 }
 
 /**

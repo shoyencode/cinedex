@@ -2,6 +2,7 @@ import { requireMember } from './auth/access';
 import { exportAccount } from './auth/account';
 import { Refused } from './auth/refused';
 import { authRoute, checkOrigin, readBody } from './auth/routes';
+import { addCategory, changeCategory, formCategories, myCategories, removeCategory } from './categories';
 import type { Member } from './data/accounts';
 import { listPasskeys } from './data/devices';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
@@ -30,9 +31,20 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
     case 'GET members :id':
       return () => profile(env, id, now);
     case 'GET films :id':
-      return async () => ({ film: await filmPage(env, Number(id), now) });
+      return async (member) => {
+        const { film, genreIds } = await filmPage(env, Number(id), now);
+        return { film, categories: await formCategories(env.DB, member.id, genreIds, []) };
+      };
     case 'GET entries :id':
-      return async (member) => ({ entry: await ownViewing(env, member.id, id) });
+      return (member) => ownViewing(env, member.id, id);
+    case 'GET categories':
+      return (member) => myCategories(env.DB, member.id);
+    case 'POST categories':
+      return async (member) => addCategory(env.DB, member.id, await readBody(request), now);
+    case 'POST categories :id':
+      return async (member) => changeCategory(env.DB, member.id, id, await readBody(request));
+    case 'POST categories :id delete':
+      return (member) => removeCategory(env.DB, member.id, id, now);
     case 'GET popular':
       return async () => ({ films: await popularFilms(env, now) });
     case 'POST search':
