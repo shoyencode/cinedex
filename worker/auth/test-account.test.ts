@@ -17,7 +17,14 @@ const mark = 'Zebulon';
 /** A friend whose name, review and passkey all carry the mark, and a test account that joined by its invitation. */
 async function setUp(friends = true, answer = respond) {
   const { d1, rows } = testDatabase();
-  const env = { DB: d1, RP_ID: 'example.test', ORIGINS: origin, TMDB_FIXTURES: '1', TEST_ACCOUNTS: '1' } as Env;
+  const env = {
+    DB: d1,
+    RP_ID: 'example.test',
+    ORIGINS: origin,
+    TMDB_FIXTURES: '1',
+    TEST_ACCOUNTS: '1',
+    OWNER_CODE: 'the real code of the owner',
+  } as Env;
   const run = (sql: string) => d1.prepare(sql).run();
   await run(
     `INSERT INTO films (tmdb_id, title, original_title, release_date, genre_ids, fetched_at) VALUES (900001, 'Le Phare de papier', 'x', '1998-05-06', '[]', ${now})`,
@@ -74,6 +81,7 @@ const addresses: Record<string, [string, object?]> = {
   'POST entries :id': ['POST entries/seen', { watchedOn: '2026-01-02', rating: null, review: 'taken' }],
   'POST entries :id delete': ['POST entries/seen/delete'],
 };
+/** Every address under /api/auth/. The last one ends the session. */
 const signIn: Record<string, object> = {
   invitations: {},
   recoveries: { memberId: 'friend' },
@@ -82,11 +90,19 @@ const signIn: Record<string, object> = {
   passkeys: { response: {} },
   'passkeys/remove': { id: `${mark}-key` },
   'passkeys/remove-others': { id: `${mark}-key` },
+  // Its own used invitation, then guessed links and owner codes.
+  invitation: { invitation: 'link' },
+  'register/options': { code: 'a guessed owner code', name: mark },
+  register: { code: 'a guessed owner code', name: mark, response: {} },
+  recovery: { token: 'guessed' },
+  'recover/options': { token: 'guessed' },
+  recover: { token: 'guessed', response: {} },
+  'sign-in/options': {},
+  'sign-in': { response: {} },
+  'sign-out': {},
 };
-
-/** Before anybody is signed in: these hold a link, a code or a passkey, never the identity of a test account. */
-const visitor = ['invitation', 'recover', 'recover/options', 'recovery', 'register', 'register/options'];
-const signedOut = [...visitor, 'sign-in', 'sign-in/options', 'sign-out'];
+/** What a test account may do there. Everything else is refused. */
+const allowed = ['passkeys/options', 'sign-in/options', 'sign-out'];
 
 test('no address is missing from this file', () => {
   const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -100,7 +116,7 @@ test('no address is missing from this file', () => {
   const known = [...found(routes, named), ...found(read('./devices.ts'), /case '([^']+)'/g)];
   const ignored = ['origin', 'owner', 'owner-only', 'signed-out', 'body', 'too-large'];
   const addressesOfSignIn = [...new Set(known)].filter((name) => !ignored.includes(name as string)).sort();
-  expect(addressesOfSignIn).toEqual([...Object.keys(signIn), ...signedOut].sort());
+  expect(addressesOfSignIn).toEqual(Object.keys(signIn).sort());
 });
 
 test('a test account gets the same answers whether there are friends or not', async () => {
@@ -127,7 +143,7 @@ test('a test account gets the same answers whether there are friends or not', as
 });
 
 test('a test account reads and changes nothing of anybody else, on every address', async () => {
-  const { ask, rows } = await setUp();
+  const { ask, rows, cookie } = await setUp();
   const ofFriend = () =>
     ['diary_entries', 'categories'].map((table) => rows(`SELECT * FROM ${table} WHERE member_id = 'friend'`));
   const before = ofFriend();
@@ -139,14 +155,22 @@ test('a test account reads and changes nothing of anybody else, on every address
   for (const [route, body] of Object.entries(signIn)) {
     const response = await ask(`POST auth/${route}`, body);
     expect(await response.text(), route).not.toContain(mark);
-    if (route !== 'passkeys/options') expect(response.status, route).toBeGreaterThanOrEqual(400);
+    expect(response.status, route).toBeLessThan(500);
+    expect(response.status < 400, route).toBe(allowed.includes(route));
   }
-  expect((await ask('GET members/friend')).status).toBe(404);
-  expect((await (await ask('GET members')).json()) as object).toEqual({ members: [{ id: 'robot', name: 'Test 1' }] });
+  const again = await cookie('robot');
+  expect((await ask('GET members/friend', {}, again)).status).toBe(404);
+  expect((await (await ask('GET members', {}, again)).json()) as object).toEqual({
+    members: [{ id: 'robot', name: 'Test 1' }],
+  });
   expect(ofFriend()).toEqual(before);
   expect(rows('SELECT body FROM reviews')).toEqual([{ body: `${mark} was here` }]);
   expect(rows('SELECT score FROM category_scores')).toEqual([{ score: 9 }]);
-  expect(rows('SELECT id FROM members')).toHaveLength(3);
+  expect(rows('SELECT id, role FROM members ORDER BY id')).toEqual([
+    { id: 'boss', role: 'owner' },
+    { id: 'friend', role: 'member' },
+    { id: 'robot', role: 'member' },
+  ]);
 });
 
 test('the others do not see a test account', async () => {
