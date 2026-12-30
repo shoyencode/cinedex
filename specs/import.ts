@@ -37,37 +37,40 @@ export async function openDiary(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
 }
 
-// The columns of an export as other projects describe them: never checked against a real file (cinedex issue #41).
+// The columns and the format of a real export, as seen in one of them (cinedex issue #41): no byte order mark,
+// Windows line ends, a « https://boxd.it/… » link for the entry, « Yes » or nothing under Rewatch.
 export const diaryColumns = 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date'.split(',');
 export const reviewColumns = 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Review,Tags,Watched Date'.split(',');
 
 /** An invented row. A value that is not given is left empty. */
 export type Row = {
   name: string;
-  year: number;
+  /** Left out: the export may give none. */
+  year?: number;
   watched?: string;
   rating?: string;
   review?: string;
   logged?: string;
   uri?: string;
   tags?: string;
+  rewatch?: 'Yes';
 };
 
 function csv(columns: string[], rows: Row[]) {
   const values = (row: Row): Record<string, string> => ({
     Date: row.logged ?? '2026-06-30',
     Name: row.name,
-    Year: String(row.year),
+    Year: String(row.year ?? ''),
     'Letterboxd URI': row.uri ?? 'https://boxd.it/invented',
     Rating: row.rating ?? '',
-    Rewatch: '',
+    Rewatch: row.rewatch ?? '',
     Review: row.review ?? '',
     Tags: row.tags ?? '',
     'Watched Date': row.watched ?? '',
   });
   const cell = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
   const lines = [columns, ...rows.map((row) => columns.map((column) => values(row)[column] ?? ''))];
-  return `${lines.map((line) => line.map(cell).join(',')).join('\n')}\n`;
+  return `${lines.map((line) => line.map(cell).join(',')).join('\r\n')}\r\n`;
 }
 
 export const diaryCsv = (rows: Row[]) => csv(diaryColumns, rows);

@@ -55,6 +55,9 @@ test('A member finds the import in their account, with how to get the file from 
   const screen = page.getByRole('main');
   await expect(screen).toContainText('Export your data');
   await expect(screen).toContainText(/décompress|dézipp/i);
+  // These folders of the export hold files of the same names, with what was removed: the screen warns about them.
+  await expect(screen).toContainText('deleted');
+  await expect(screen).toContainText('orphaned');
   await expect(fileField(page)).toBeVisible();
   await checkAccessibility(page);
 
@@ -92,8 +95,8 @@ test('reviews.csv adds the review to its viewing, whatever the order of the colu
   const review = 'Une "lumière", faible.\nPuis vive — très vive.';
   const columns = [...reviewColumns].reverse().concat('A column of tomorrow');
   const file = csv(columns, [{ name: lighthouse, year: 1998, watched: '2026-03-12', rating: '4.5', review }]);
-  // As a spreadsheet may save it: with a byte order mark and Windows line ends.
-  await importFile(page, `\uFEFF${file.replaceAll('\n', '\r\n')}`, 'reviews.csv');
+  // As a spreadsheet may save it again: with a byte order mark, which the export itself does not have.
+  await importFile(page, `\uFEFF${file}`, 'reviews.csv');
   await openDiary(page);
   await expect(entries(page)).toHaveCount(1);
   await expect(entries(page)).toContainText('4,5');
@@ -117,7 +120,7 @@ test('Importing adds nothing twice, fills what is missing and replaces nothing t
     { name: clocks, year: 2019, watched: '2026-01-05', rating: '1' },
     { name: clocks, year: 2019, watched: '2026-01-05', rating: '5', review: 'Second row.' },
     // The same film another day is another viewing.
-    { name: lighthouse, year: 1998, watched: '2026-04-20', rating: '5' },
+    { name: lighthouse, year: 1998, watched: '2026-04-20', rating: '5', rewatch: 'Yes' },
   ];
   async function check() {
     await openDiary(page);
@@ -163,9 +166,12 @@ test('A film is found by its French, English or original title and its year, and
       { name: 'The Glass Garden', year: 2015, watched },
       { name: 'The Glass', year: 2016, watched },
       { name: 'Nobody Filmed This', year: 2020, watched },
+      // Without a year, even the only film of this name would be a guess.
+      { name: "La Maison d'ambre", watched: '2026-03-13' },
     ]),
   );
-  await expect(notImported(page)).toHaveCount(4);
+  await expect(notImported(page)).toHaveCount(5);
+  await expect(notImported(page).filter({ hasText: "La Maison d'ambre" })).toHaveCount(1);
   for (const [name, year] of [
     ['Twin Harbour', '2003'],
     ['The Glass Garden', '2015'],
