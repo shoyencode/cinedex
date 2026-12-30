@@ -53,9 +53,14 @@ async function scored(
   genreIds: string | null,
   sent: ReturnType<typeof sentScores>,
   byHand: number | null,
+  handRating: unknown,
+  before?: Pick<Entry, 'rating' | 'handRating'>,
 ) {
   const [categories, all] = await Promise.all([categoriesOf(db, memberId), scoresOf(db, memberId)]);
   const scores = new Map(all.filter((s) => s.entryId === entryId).map((s) => [s.categoryId, s.score]));
+  // With scores, the form sends the note to keep apart. One opened before it did sends none: what was there stays.
+  const had = scores.size ? before?.handRating : before?.rating;
+  const kept = handRating === undefined ? (byHand ?? had ?? null) : halfStars(handRating);
   const writes = sent.map(([id, score]) => {
     const category = categories.find((one) => one.id === id);
     if (!category) throw new Refused(404, 'category-unknown');
@@ -69,7 +74,7 @@ async function scored(
   });
   const total = [...scores.values()].reduce((sum, score) => sum + score, 0);
   const note = scores.size
-    ? { rating: Math.round(total / scores.size), handRating: byHand }
+    ? { rating: Math.round(total / scores.size), handRating: kept }
     : { rating: byHand, handRating: null };
   return { note, writes };
 }
@@ -112,7 +117,7 @@ export async function addViewing(env: Env, memberId: string, body: Record<string
   if (!(await findFilm(env.DB, filmId))?.title) await saveFilm(env.DB, await filmFromTmdb(env, filmId), now);
   const id = crypto.randomUUID();
   const genreIds = (await findFilm(env.DB, filmId))?.genreIds ?? null;
-  const { note, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating);
+  const { note, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating, body.handRating);
   await createEntry(env.DB, id, memberId, filmId, { ...values, ...note }, now, writes);
   return { id };
 }
@@ -135,7 +140,18 @@ export async function changeViewing(
 ) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
   const values = viewing(body, now);
-  const { note, writes } = await scored(env.DB, memberId, entryId, entry.genreIds, sentScores(body), values.rating);
+  const sent = sentScores(body);
+  const { genreIds } = entry;
+  const { note, writes } = await scored(
+    env.DB,
+    memberId,
+    entryId,
+    genreIds,
+    sent,
+    values.rating,
+    body.handRating,
+    entry,
+  );
   await updateEntry(env.DB, entryId, memberId, { ...values, ...note }, now, writes);
   return {};
 }

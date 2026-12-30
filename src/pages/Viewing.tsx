@@ -43,8 +43,9 @@ function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormPro
       await post(address, {
         filmId: film.id,
         watchedOn,
-        // Sent with scores too, for the server to keep it.
-        rating: text(rating),
+        rating: average === null ? text(rating) : '',
+        // The note set by hand, sent with scores too for the server to keep it.
+        handRating: text(rating),
         scores: Object.fromEntries(Object.entries(scores).map(([id, score]) => [id, text(score)])),
         review,
       });
