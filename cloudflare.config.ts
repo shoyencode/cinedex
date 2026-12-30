@@ -24,6 +24,8 @@ export default defineConfig(({ mode }) => {
       name,
       entrypoint,
       compatibilityDate: '2026-12-17',
+      // No file can fetch the secrets by itself: only worker/index.ts receives them. The deployment adds it anyway.
+      compatibilityFlags: ['disallow_importable_env'],
       assets: { notFoundHandling: 'single-page-application' },
       // No invocation logs: they would keep the IP address of members.
       observability: { enabled: true, logs: { enabled: true, invocationLogs: false } },

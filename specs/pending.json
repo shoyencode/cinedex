@@ -16,17 +16,5 @@
   "The server refuses a category score that is not a half star from 0.5 to 5",
   "Other members see the category scores of a viewing, and cannot change them",
   "A member cannot change, delete or rate with another member's category",
-  "Categories and scores are in their member's export only, and go with the account",
-  "The results update while a title is typed, with no button and no new page",
-  "A title typed fast is not searched once per letter",
-  "A slow answer to an earlier title never replaces what was typed since",
-  "A slow answer never comes back once the field is emptied",
-  "The popular films show before anything is typed, and again once the field is emptied",
-  "A popular film can be added to the diary",
-  "While typing, a title that matches no film says so and suggests another one",
-  "While typing, a search that fails says so and can be tried again",
-  "When the popular films cannot load, the screen says so and searching still works",
-  "The keyboard stays in the search field while the results change",
-  "A screen reader is told how many films were found, not once per letter",
-  "Back from a film, the typed title and its results are there again"
+  "Categories and scores are in their member's export only, and go with the account"
 ]
