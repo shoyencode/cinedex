@@ -1,5 +1,6 @@
 import { addViewing, card, cards, cardsLink, clocks, dailyTask, editViewing, openCards, save } from './cards';
-import { deleteViewing, entries, lighthouse, midnight } from './films';
+import { createCategory, openCategories, score } from './categories';
+import { deleteViewing, entries, lighthouse, midnight, openNewViewing, openViewing } from './films';
 import { join } from './members';
 import { privateServer } from './private-server';
 import { checkAccessibility, cutData, expect, holdData, test } from './support';
@@ -65,6 +66,29 @@ test('A card goes with its last viewing that has both a note and a review', asyn
   await page.getByRole('link', { name: 'Journal', exact: true }).click();
   await deleteViewing(page, midnight);
   await expect(entries(page)).toHaveCount(2);
+  await openCards(page);
+  await expect(page.getByText(/aucune carte/i)).toBeVisible();
+});
+
+test('A note that comes from category scores earns a card like one set by hand', async ({ page }) => {
+  await join(page);
+  await openCards(page);
+  await openCategories(page);
+  await createCategory(page, 'Scénario');
+  await openNewViewing(page, lighthouse);
+  await page.getByLabel('Date de visionnage').fill('2026-03-12');
+  await page.getByLabel('Critique').fill('Très beau.');
+  await score(page, 'Scénario', 4);
+  await save(page);
+  await openCards(page);
+  await expect(card(page, lighthouse)).toBeVisible();
+
+  // Without its only score, and with no note set by hand, the viewing has no note left.
+  await page.getByRole('link', { name: 'Journal', exact: true }).click();
+  await openViewing(page, lighthouse);
+  await score(page, 'Scénario', 0);
+  await save(page);
+  await expect(entries(page)).toContainText(['Sans note']);
   await openCards(page);
   await expect(page.getByText(/aucune carte/i)).toBeVisible();
 });

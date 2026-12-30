@@ -27,9 +27,13 @@ export async function takeChallenge(db: D1Database, hash: string, now: number, m
   return (await db.prepare(sql).bind(hash, now, memberId).first()) !== null;
 }
 
-export async function invitationIsOpen(db: D1Database, hash: string, now: number) {
-  const sql = "SELECT 1 FROM invitations WHERE token_hash = ? AND kind = 'join' AND used_at IS NULL AND expires_at > ?";
-  return (await db.prepare(sql).bind(hash, now).first()) !== null;
+// A test invitation has no `expires_at` that counts: a version of this code that does not know `test_until` refuses it.
+const open = "kind = 'join' AND used_at IS NULL AND COALESCE(test_until, expires_at) > ?";
+
+/** The open invitation of this link, or null. `testUntil` is only there for a test account. */
+export function openInvitation(db: D1Database, hash: string, now: number) {
+  const sql = `SELECT test_until AS testUntil FROM invitations WHERE token_hash = ? AND ${open}`;
+  return db.prepare(sql).bind(hash, now).first<{ testUntil: number | null }>();
 }
 
 export async function createInvitation(db: D1Database, hash: string, createdBy: string, expiresAt: number) {
@@ -63,10 +67,9 @@ function insertPasskey(db: D1Database, memberId: string, passkey: Passkey, now: 
 
 /** Creates the member and uses up their invitation. False if the link is no longer open. */
 export async function joinWithInvitation(db: D1Database, member: Member, passkey: Passkey, hash: string, now: number) {
-  const open =
-    "EXISTS (SELECT 1 FROM invitations WHERE token_hash = ? AND kind = 'join' AND used_at IS NULL AND expires_at > ?)";
+  const usable = `EXISTS (SELECT 1 FROM invitations WHERE token_hash = ? AND ${open})`;
   const results = await db.batch([
-    insertMember(db, member, now, open, hash, now),
+    insertMember(db, member, now, usable, hash, now),
     insertPasskey(db, member.id, passkey, now),
     db
       .prepare(
@@ -74,6 +77,9 @@ export async function joinWithInvitation(db: D1Database, member: Member, passkey
          AND EXISTS (SELECT 1 FROM members WHERE id = ?)`,
       )
       .bind(now, member.id, hash, member.id),
+    db
+      .prepare('UPDATE members SET test_until = (SELECT test_until FROM invitations WHERE token_hash = ?) WHERE id = ?')
+      .bind(hash, member.id),
   ]);
   return results[0]?.meta.changes === 1;
 }
@@ -121,12 +127,21 @@ export async function createSession(db: D1Database, hash: string, memberId: stri
 
 export function findSession(db: D1Database, hash: string, now: number) {
   const sql = `SELECT m.id, m.display_name AS name, m.role, s.expires_at AS expiresAt
-    FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?`;
-  return db.prepare(sql).bind(hash, now).first<Member & { expiresAt: number }>();
+    FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = ? AND s.expires_at > ?
+    AND (m.test_until IS NULL OR m.test_until > ?)`;
+  return db.prepare(sql).bind(hash, now, now).first<Member & { expiresAt: number }>();
 }
 
 export async function renewSession(db: D1Database, hash: string, expiresAt: number) {
   await db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').bind(expiresAt, hash).run();
+}
+
+/** The test accounts whose time is over go, with all they wrote, and so do their invitations. */
+export async function deleteOldTests(db: D1Database, now: number) {
+  await db.batch([
+    db.prepare('DELETE FROM members WHERE test_until <= ?').bind(now),
+    db.prepare('DELETE FROM invitations WHERE test_until <= ?').bind(now),
+  ]);
 }
 
 export async function deleteSession(db: D1Database, hash: string) {
