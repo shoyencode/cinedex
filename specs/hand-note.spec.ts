@@ -34,7 +34,8 @@ async function saveScore(page: Page, value: number) {
 async function expectGivenBack(page: Page, text: string, title = lighthouse) {
   await openViewing(page, title);
   await score(page, 'Scénario', 0);
-  await expect(handNote(page)).toHaveAttribute('aria-valuetext', text);
+  // The form is already drawn, and the stars follow the key at once: no need to wait long.
+  await expect(handNote(page)).toHaveAttribute('aria-valuetext', text, { timeout: 1000 });
 }
 
 test('Clearing the scores of a saved viewing gives back the note set by hand', async ({ page }) => {
@@ -95,7 +96,7 @@ test('While there are category scores, the form says that their average replaces
   const sentence = page.getByText(/remplace votre note/i);
   await expect(sentence).toHaveCount(0);
   await score(page, 'Scénario', 4);
-  await expect(sentence).toBeVisible();
+  await expect(sentence).toBeVisible({ timeout: 1000 });
   await expect(page.locator('[aria-hidden="true"]').getByText(/remplace votre note/i)).toHaveCount(0);
   await checkAccessibility(page);
   await score(page, 'Scénario', 0);
