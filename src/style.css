@@ -924,6 +924,40 @@ label.choice {
   accent-color: var(--accent);
 }
 
+/* The import of a Letterboxd export. */
+.import form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+.import label {
+  font-weight: 600;
+}
+
+.import input[type="file"] {
+  box-sizing: border-box;
+  padding: calc(var(--space) * 0.75) var(--space);
+  font-weight: 400;
+}
+
+.import progress {
+  width: 100%;
+  margin-top: var(--space);
+  accent-color: var(--accent);
+}
+
+.refused {
+  padding: 0;
+  list-style: none;
+}
+
+.refused li {
+  padding: calc(var(--space) / 2) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
 /* The form of a viewing has no bar on a phone: its own button leads back. While it loads or fails, the bar stays. */
 @media (max-width: 59.99rem) {
   .shell:has(.viewing) {

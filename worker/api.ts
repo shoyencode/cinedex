@@ -9,6 +9,7 @@ import { listPasskeys } from './data/devices';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
 import { filmPage, refreshOldest } from './films';
+import { importRows } from './import';
 import { members, profile } from './members';
 import { popularFilms, searchFilms } from './search';
 
@@ -56,6 +57,9 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
         await refreshOldest(env, now);
         return { films };
       };
+    case 'POST import':
+      // Longer than other requests: it holds several reviews.
+      return async (member) => importRows(env, member.id, await readBody(request, 40_000), now);
     case 'POST entries':
       return async (member) => addViewing(env, member.id, await readBody(request), now);
     case 'POST entries :id':
