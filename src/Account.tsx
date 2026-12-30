@@ -48,6 +48,9 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
       <a href="/devices" aria-current={path === '/devices' ? 'page' : undefined}>
         Mes appareils
       </a>
+      <a href="/import" aria-current={path === '/import' ? 'page' : undefined}>
+        Importer depuis Letterboxd
+      </a>
       <a href="/data" aria-current={path === '/data' ? 'page' : undefined}>
         Mes données
       </a>

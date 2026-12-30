@@ -30,6 +30,7 @@ Film search stores nothing. The text of a search goes by POST to our server, whi
 - Films, searches and every screen of a member need a session.
 - Writes are refused unless the `Origin` header is the address of the application.
 - A member adds and removes their own passkeys, never the last one. Removing one ends their other sessions.
+- A member imports their Letterboxd `diary.csv` or `reviews.csv` into their own diary. The browser reads the file and sends only, for each row, the title, year, watched date, rating and review: not the other columns, and no copy of the file is kept. The title and year go to TMDB from our server, without saying who asks.
 - A member downloads their own data as one JSON file (`/api/export`): profile, public passkey data, session expiry dates, the dates of their links, diary and reviews (with the note set by hand that scores replace), their rating categories and scores. No token, code or hash is in it.
 - A member deletes their own account, at once: the database removes with it everything that names them. The request names the account shown, so a page left open cannot delete another one. The owner can only leave once no other member is left.
 - A lost device: the owner makes a single-use link `/recover#<token>`, valid 7 days, for one member. It adds a passkey, ends every session of that member, and offers to remove the old passkeys. Whoever holds the link gets the account: the owner sends it to that person only.
