@@ -1,4 +1,10 @@
 [
+  "Every screen and file comes with the security headers",
+  "Every answer of the API comes with the security headers, refusals included",
+  "The page only accepts what comes from the application, and posters from TMDB",
+  "The browser refuses nothing on the screens of a member",
+  "A poster from TMDB shows",
+  "Passkeys, copying a link, the data download and installing still work",
   "The application describes itself to a phone that installs it",
   "The icons of the installed application have the sizes they announce",
   "The mark of the maskable icon stays in the safe zone",
