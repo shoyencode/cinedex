@@ -31,6 +31,7 @@ Stay under 400 lines per pull request, otherwise it waits for the owner's approv
 
 `conditions.json` says what a pull request must achieve:
 - `commands`: all of them must succeed on your code merged with `main`. The gate runs them itself;
+- `machines`: how many machines share the acceptance tests, 1 or 2. Each has 10 minutes;
 - `maxLines`: above it, the owner must approve;
 - `maxReviews`: number of reviews before the mission is blocked;
 - `autoMerge`: `false` as long as the owner wants to approve everything.
