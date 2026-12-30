@@ -544,6 +544,15 @@ main:focus {
   margin: 0;
 }
 
+.account section > p {
+  color: var(--muted);
+}
+
+/* The link and its button as wide as the button above them. */
+.account .stack {
+  max-width: none;
+}
+
 .account > a {
   display: flex;
   align-items: center;
