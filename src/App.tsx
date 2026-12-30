@@ -88,7 +88,7 @@ export function App() {
     document.title = memberId ? 'Profil · cinedex' : title ? `${title} · cinedex` : 'cinedex';
   }, [title, memberId]);
   const shown = useRef(path);
-  const lastSearch: LastSearch = useRef(null);
+  const lastSearch = useRef<LastSearch>(null);
   useEffect(() => {
     if (shown.current === path) return;
     shown.current = path;

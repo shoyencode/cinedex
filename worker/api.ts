@@ -9,7 +9,7 @@ import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from '.
 import type { Env } from './env';
 import { filmPage, refreshOldest } from './films';
 import { members, profile } from './members';
-import { searchFilms } from './search';
+import { popularFilms, searchFilms } from './search';
 
 type Handler = (member: Member) => unknown;
 
@@ -45,6 +45,8 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
       return async (member) => changeCategory(env.DB, member.id, id, await readBody(request));
     case 'POST categories :id delete':
       return (member) => removeCategory(env.DB, member.id, id, now);
+    case 'GET popular':
+      return async () => ({ films: await popularFilms(env, now) });
     case 'POST search':
       return async () => {
         const films = await searchFilms(env, await readBody(request));

@@ -36,8 +36,9 @@ export function get<T>(path: string) {
   return call<T>(path);
 }
 
-export function post<T = unknown>(path: string, body: unknown = {}) {
-  return call<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+export function post<T = unknown>(path: string, body: unknown = {}, signal?: AbortSignal) {
+  const headers = { 'content-type': 'application/json' };
+  return call<T>(path, { method: 'POST', headers, body: JSON.stringify(body), signal });
 }
 
 const sentences: Record<string, string> = {

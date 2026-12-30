@@ -21,6 +21,7 @@ type Answer = {
   poster_path?: string | null;
   genre_ids?: number[];
   genres?: { id: number }[];
+  adult?: boolean;
 };
 
 function toFilm(answer: Answer): TmdbFilm {
@@ -64,6 +65,13 @@ export async function searchTmdb(env: Env, title: string): Promise<TmdbFilm[]> {
   if (env.TMDB_FIXTURES === '1') return fixtures.filter((film) => plain(film.title).includes(plain(title)));
   const { results } = await ask<{ results: Answer[] }>(env, 'search/movie', { query: title, include_adult: 'false' });
   return results.map(toFilm);
+}
+
+/** The films most watched this week. */
+export async function popularTmdb(env: Env): Promise<TmdbFilm[]> {
+  if (env.TMDB_FIXTURES === '1') return fixtures;
+  const { results } = await ask<{ results: Answer[] }>(env, 'trending/movie/week', {});
+  return results.filter((answer) => !answer.adult).map(toFilm);
 }
 
 export async function filmFromTmdb(env: Env, tmdbId: number): Promise<TmdbFilm> {

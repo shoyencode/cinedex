@@ -1,14 +1,14 @@
 [
-  "The results update while a title is typed, with no button and no new page",
-  "A title typed fast is not searched once per letter",
-  "A slow answer to an earlier title never replaces what was typed since",
-  "A slow answer never comes back once the field is emptied",
-  "The popular films show before anything is typed, and again once the field is emptied",
-  "A popular film can be added to the diary",
-  "While typing, a title that matches no film says so and suggests another one",
-  "While typing, a search that fails says so and can be tried again",
-  "When the popular films cannot load, the screen says so and searching still works",
-  "The keyboard stays in the search field while the results change",
-  "A screen reader is told how many films were found, not once per letter",
-  "Back from a film, the typed title and its results are there again"
+  "A viewing with a note and a review gives its film one card, with its rarity",
+  "A card goes with its last viewing that has both a note and a review",
+  "A member sees only their own collection, and a visitor sees none",
+  "The collection says when it is loading, and when it could not load",
+  "The rarity follows the number of TMDB votes, and says when it is not known yet",
+  "The daily task fetches missing and old numbers of votes, and clears those it cannot keep",
+  "The application describes itself to a phone that installs it",
+  "The icons of the installed application have the sizes they announce",
+  "The mark of the maskable icon stays in the safe zone",
+  "An iPhone gets an icon of its own",
+  "Every icon is an amber mark on the dark background",
+  "The owner setup and account recovery screens lead back to signing in"
 ]
