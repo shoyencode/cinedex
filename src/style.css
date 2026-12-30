@@ -940,6 +940,19 @@ fieldset {
   margin-top: var(--margin);
 }
 
+.categories li > button {
+  margin-top: calc(var(--space) / 2);
+}
+
+/* The card of what to share: its own padding is enough around its title and its words. */
+.category-form > .stack:first-child {
+  margin-top: 0;
+}
+
+.category-form > .stack > p {
+  margin: 0;
+}
+
 .categories .category-form {
   margin: 0;
   padding: 0;
