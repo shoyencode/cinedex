@@ -2,6 +2,7 @@ import { requireMember } from './auth/access';
 import { exportAccount } from './auth/account';
 import { Refused } from './auth/refused';
 import { authRoute, checkOrigin, readBody } from './auth/routes';
+import { cardsOf } from './cards';
 import { addCategory, changeCategory, formCategories, myCategories, removeCategory } from './categories';
 import type { Member } from './data/accounts';
 import { listPasskeys } from './data/devices';
@@ -26,6 +27,8 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
       return async (member) => ({ passkeys: await listPasskeys(env.DB, member.id) });
     case 'GET diary':
       return async (member) => ({ entries: await diaryOf(env, member.id, now) });
+    case 'GET cards':
+      return async (member) => ({ cards: await cardsOf(env.DB, member.id) });
     case 'GET members':
       return (member) => members(env, member.id);
     case 'GET members :id':

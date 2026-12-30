@@ -4,6 +4,7 @@ import { ApiError, get, type Member } from './api';
 import { AccountButton, Navigation } from './Navigation';
 import { followLinks, navigate, screenKey, watchAddress } from './navigate';
 import { About } from './pages/About';
+import { Cards } from './pages/Cards';
 import { Categories } from './pages/Categories';
 import { Data } from './pages/Data';
 import { Devices } from './pages/Devices';
@@ -20,6 +21,7 @@ const titles: Record<string, string> = {
   diary: 'Mon journal',
   search: 'Rechercher un film',
   members: 'Membres',
+  cards: 'Mes cartes',
   about: 'À propos',
   categories: 'Mes catégories',
   devices: 'Mes appareils',
@@ -73,7 +75,9 @@ export function App() {
   const entryId = path.match(/^\/entries\/([\w-]+)$/)?.[1];
   const memberId = path.match(/^\/members\/([\w-]+)$/)?.[1];
   const known =
-    ['/diary', '/search', '/members', '/about', '/categories', '/devices', '/data', '/privacy'].includes(path) ||
+    ['/diary', '/search', '/cards', '/members', '/about', '/categories', '/devices', '/data', '/privacy'].includes(
+      path,
+    ) ||
     !!filmId ||
     !!entryId ||
     !!memberId;
@@ -156,6 +160,7 @@ export function App() {
       <>
         {path === '/search' && <Search last={lastSearch} onSessionChanged={load} />}
         {path === '/about' && <About />}
+        {path === '/cards' && <Cards onSessionChanged={load} />}
         {path === '/categories' && <Categories onSessionChanged={load} />}
         {path === '/privacy' && <Privacy />}
         {path === '/data' && <Data member={member} onSignedOut={signedOut} onSessionChanged={load} />}

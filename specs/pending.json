@@ -1,9 +1,1 @@
-[
-  "A viewing with a note and a review gives its film one card, with its rarity",
-  "A card goes with its last viewing that has both a note and a review",
-  "A note that comes from category scores earns a card like one set by hand",
-  "A member sees only their own collection, and a visitor sees none",
-  "The collection says when it is loading, and when it could not load",
-  "The rarity follows the number of TMDB votes, and says when it is not known yet",
-  "The daily task fetches missing and old numbers of votes, and clears those it cannot keep"
-]
+[]

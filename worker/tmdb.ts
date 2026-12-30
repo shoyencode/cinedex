@@ -11,6 +11,7 @@ export type TmdbFilm = {
   releaseDate: string | null;
   posterPath: string | null;
   genreIds: number[];
+  voteCount: number | null;
 };
 
 type Answer = {
@@ -22,6 +23,7 @@ type Answer = {
   genre_ids?: number[];
   genres?: { id: number }[];
   adult?: boolean;
+  vote_count?: number;
 };
 
 function toFilm(answer: Answer): TmdbFilm {
@@ -32,6 +34,7 @@ function toFilm(answer: Answer): TmdbFilm {
     releaseDate: answer.release_date || null,
     posterPath: answer.poster_path ?? null,
     genreIds: answer.genre_ids ?? answer.genres?.map((genre) => genre.id) ?? [],
+    voteCount: answer.vote_count ?? null,
   };
 }
 
