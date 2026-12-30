@@ -123,7 +123,7 @@ test('The browser refuses nothing on the screens of a member', async ({ page }) 
   await open(page, '/');
   await expectImagesDrawn(page);
   for (const screen of ['/setup', '/recover#unknown', '/join#dev-member']) await open(page, screen);
-  await join(page);
+  const name = await join(page);
   await logViewing(page, lighthouse, { date: '2026-03-12', rating: '3.5', review: 'Seen.' });
   await expect(entries(page)).toHaveCount(1);
   await expectImagesDrawn(page);
@@ -134,7 +134,7 @@ test('The browser refuses nothing on the screens of a member', async ({ page }) 
     await expectImagesDrawn(page);
   }
   await page.goto('/members');
-  await page.getByRole('main').locator('a[href^="/members/"]').first().click();
+  await page.getByRole('link', { name }).click();
   await expect(entries(page)).toHaveCount(1);
 
   const fonts = await page.evaluate(async () => {
