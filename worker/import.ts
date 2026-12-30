@@ -56,7 +56,17 @@ async function findByName(env: Env, name: string, year: number): Promise<TmdbFil
   const [id] = ids;
   if (ids.size !== 1 || id === undefined) return null;
   // What is kept of a film is in French.
-  return french?.find((film) => film.tmdbId === id) ?? filmFromTmdb(env, id);
+  return french?.find((film) => film.tmdbId === id) ?? stillThere(env, id);
+}
+
+/** The film of this number, or null when TMDB still lists it in a search but no longer has it. */
+async function stillThere(env: Env, id: number) {
+  try {
+    return await filmFromTmdb(env, id);
+  } catch (error) {
+    if (error instanceof Refused && error.code === 'film-unknown') return null;
+    throw error;
+  }
 }
 
 /**

@@ -57,4 +57,29 @@ describe('importRows', () => {
     await changeViewing(env, 'm', id, { ...form, rating: '3', scores: { c: '' } }, now);
     expect(notes()).toEqual([{ rating: 6, hand: null }]);
   });
+
+  it('lists a row whose film TMDB no longer has, and imports the others', async () => {
+    const film = (id: number) => ({ id, title: `Film ${id}`, release_date: '2001-05-04' });
+    // The first film answers to its English title only, and its page is gone.
+    vi.stubGlobal('fetch', async (address: string) => {
+      const { pathname, searchParams } = new URL(address);
+      if (!pathname.includes('search')) return Response.json({}, { status: 404 });
+      const id = Number(searchParams.get('query')?.slice(5));
+      return Response.json({ results: id === 1 && searchParams.get('language') === 'fr-FR' ? [] : [film(id)] });
+    });
+    const { d1, rows: read } = testDatabase();
+    await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
+    const rows = [1, 2].map((id) => ({
+      name: `Film ${id}`,
+      year: '2001',
+      watchedOn: '2026-03-12',
+      rating: '',
+      review: '',
+    }));
+
+    const answer = await importRows({ DB: d1, TMDB_API_READ_TOKEN: 't' } as never, 'm', { rows }, now);
+
+    expect(answer).toEqual({ processed: 2, refused: [0], retryAfter: undefined });
+    expect(read('SELECT film_id AS film FROM diary_entries')).toEqual([{ film: 2 }]);
+  });
 });
