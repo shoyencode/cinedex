@@ -19,18 +19,24 @@ async function setUp(friends = true, answer = respond) {
   const { d1, rows } = testDatabase();
   const env = { DB: d1, RP_ID: 'example.test', ORIGINS: origin, TMDB_FIXTURES: '1', TEST_ACCOUNTS: '1' } as Env;
   const run = (sql: string) => d1.prepare(sql).run();
-  await run(`INSERT INTO films VALUES (900001, 'Le Phare de papier', 'x', '1998-05-06', NULL, '[]', ${now})`);
+  await run(
+    `INSERT INTO films (tmdb_id, title, original_title, release_date, genre_ids, fetched_at) VALUES (900001, 'Le Phare de papier', 'x', '1998-05-06', '[]', ${now})`,
+  );
   if (friends) {
     await run(
       `INSERT INTO members (id, display_name, role, created_at) VALUES ('boss', '${mark} boss', 'owner', 0), ('friend', '${mark}', 'member', 0)`,
     );
-    await run(`INSERT INTO passkeys VALUES ('${mark}-key', 'friend', 'k', 0, '', 0)`);
-    await run("INSERT INTO diary_entries VALUES ('seen', 'friend', 900001, '2026-01-01', 8, 'app', NULL, 0)");
-    await run(`INSERT INTO reviews VALUES ('seen', '${mark} was here', 0)`);
     await run(
-      `INSERT INTO categories VALUES ('taste', 'friend', '${mark} taste', '${mark.toLowerCase()} taste', NULL, 0, NULL)`,
+      `INSERT INTO passkeys (credential_id, member_id, public_key, counter, transports, created_at) VALUES ('${mark}-key', 'friend', 'k', 0, '', 0)`,
     );
-    await run("INSERT INTO category_scores VALUES ('seen', 'taste', 9)");
+    await run(
+      "INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, source, created_at) VALUES ('seen', 'friend', 900001, '2026-01-01', 8, 'app', 0)",
+    );
+    await run(`INSERT INTO reviews (entry_id, body, updated_at) VALUES ('seen', '${mark} was here', 0)`);
+    await run(
+      `INSERT INTO categories (id, member_id, name, name_key, created_at) VALUES ('taste', 'friend', '${mark} taste', '${mark.toLowerCase()} taste', 0)`,
+    );
+    await run("INSERT INTO category_scores (entry_id, category_id, score) VALUES ('seen', 'taste', 9)");
   }
   const link = await hash('link');
   await run(
