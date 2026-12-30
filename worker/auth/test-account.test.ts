@@ -78,6 +78,10 @@ const addresses: Record<string, [string, object?]> = {
   'POST categories :id delete': ['POST categories/taste/delete'],
   'GET popular': ['GET popular'],
   'POST search': ['POST search', { query: 'phare' }],
+  'POST import': [
+    'POST import',
+    { rows: [{ name: 'Le Phare de papier', year: '1998', watchedOn: '2026-01-01', rating: '5', review: '' }] },
+  ],
   'POST entries': ['POST entries', { filmId: 900001, watchedOn: '2026-01-02', rating: null, review: '' }],
   'POST entries :id': ['POST entries/seen', { watchedOn: '2026-01-02', rating: null, review: 'taken' }],
   'POST entries :id delete': ['POST entries/seen/delete'],
