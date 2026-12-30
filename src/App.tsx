@@ -4,6 +4,7 @@ import { ApiError, get, type Member } from './api';
 import { AccountButton, Navigation } from './Navigation';
 import { followLinks, navigate, screenKey, watchAddress } from './navigate';
 import { About } from './pages/About';
+import { Categories } from './pages/Categories';
 import { Data } from './pages/Data';
 import { Devices } from './pages/Devices';
 import { Diary } from './pages/Diary';
@@ -20,6 +21,7 @@ const titles: Record<string, string> = {
   search: 'Rechercher un film',
   members: 'Membres',
   about: 'À propos',
+  categories: 'Mes catégories',
   devices: 'Mes appareils',
   data: 'Mes données',
   privacy: 'Confidentialité',
@@ -71,7 +73,7 @@ export function App() {
   const entryId = path.match(/^\/entries\/([\w-]+)$/)?.[1];
   const memberId = path.match(/^\/members\/([\w-]+)$/)?.[1];
   const known =
-    ['/diary', '/search', '/members', '/about', '/devices', '/data', '/privacy'].includes(path) ||
+    ['/diary', '/search', '/members', '/about', '/categories', '/devices', '/data', '/privacy'].includes(path) ||
     !!filmId ||
     !!entryId ||
     !!memberId;
@@ -154,6 +156,7 @@ export function App() {
       <>
         {path === '/search' && <Search last={lastSearch} onSessionChanged={load} />}
         {path === '/about' && <About />}
+        {path === '/categories' && <Categories onSessionChanged={load} />}
         {path === '/privacy' && <Privacy />}
         {path === '/data' && <Data member={member} onSignedOut={signedOut} onSessionChanged={load} />}
         {path === '/devices' && <Devices member={member} onSessionChanged={load} />}
@@ -171,7 +174,7 @@ export function App() {
 
   if (failed || !member || registering) return <main tabIndex={-1}>{screen()}</main>;
   const account = path === '/diary' || path === '/members';
-  const text = ['/about', '/devices', '/data', '/privacy'].includes(path);
+  const text = ['/about', '/categories', '/devices', '/data', '/privacy'].includes(path);
   const classes = ['shell', account && 'has-account-button', path === '/diary' && 'on-diary', text && 'on-text'];
   return (
     // Another member starts with their own screens: nothing of the previous one stays.

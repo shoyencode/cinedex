@@ -1,7 +1,8 @@
 // Films, diary entries and reviews. Every value is bound, never written into the SQL.
 import type { TmdbFilm } from '../tmdb';
 
-export type Viewing = { watchedOn: string; rating: number | null; review: string };
+/** `handRating` keeps the note set by hand while category scores replace it in `rating`. */
+export type Viewing = { watchedOn: string; rating: number | null; handRating: number | null; review: string };
 
 /** A viewing with its film and review. `rating` is in half-stars. */
 export type Entry = {
@@ -12,13 +13,16 @@ export type Entry = {
   releaseDate: string | null;
   posterPath: string | null;
   fetchedAt: number;
+  genreIds: string | null;
   watchedOn: string | null;
   rating: number | null;
+  handRating: number | null;
   review: string | null;
 };
 
 const select = `SELECT e.id, e.member_id AS memberId, f.tmdb_id AS tmdbId, f.title, f.release_date AS releaseDate,
-    f.poster_path AS posterPath, f.fetched_at AS fetchedAt, e.watched_on AS watchedOn, e.rating, r.body AS review
+    f.poster_path AS posterPath, f.fetched_at AS fetchedAt, f.genre_ids AS genreIds, e.watched_on AS watchedOn, e.rating,
+    e.hand_rating AS handRating, r.body AS review
   FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN reviews r ON r.entry_id = e.id`;
 
 /** The latest viewing first; those without a date last. */
@@ -33,13 +37,14 @@ export function findEntry(db: D1Database, id: string) {
 
 export function findFilm(db: D1Database, tmdbId: number) {
   const sql = `SELECT tmdb_id AS tmdbId, title, release_date AS releaseDate, poster_path AS posterPath,
-    fetched_at AS fetchedAt FROM films WHERE tmdb_id = ?`;
+    fetched_at AS fetchedAt, genre_ids AS genreIds FROM films WHERE tmdb_id = ?`;
   return db.prepare(sql).bind(tmdbId).first<{
     tmdbId: number;
     title: string | null;
     releaseDate: string | null;
     posterPath: string | null;
     fetchedAt: number;
+    genreIds: string | null;
   }>();
 }
 
@@ -92,21 +97,31 @@ export async function createEntry(
   filmId: number,
   viewing: Viewing,
   now: number,
+  scores: D1PreparedStatement[] = [],
 ) {
-  const { watchedOn, rating, review } = viewing;
-  const sql = `INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, source, created_at)
-    VALUES (?, ?, ?, ?, ?, 'app', ?)`;
+  const { watchedOn, rating, handRating, review } = viewing;
+  const sql = `INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, hand_rating, source, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'app', ?)`;
   await db.batch([
-    db.prepare(sql).bind(id, memberId, filmId, watchedOn, rating, now),
+    db.prepare(sql).bind(id, memberId, filmId, watchedOn, rating, handRating, now),
     writeReview(db, id, memberId, review, now),
+    ...scores,
   ]);
 }
 
 /** Changes a viewing of this member, and nobody else's: every statement names them. */
-export async function updateEntry(db: D1Database, id: string, memberId: string, viewing: Viewing, now: number) {
-  const { watchedOn, rating, review } = viewing;
-  const sql = 'UPDATE diary_entries SET watched_on = ?, rating = ? WHERE id = ? AND member_id = ?';
-  await db.batch([db.prepare(sql).bind(watchedOn, rating, id, memberId), writeReview(db, id, memberId, review, now)]);
+export async function updateEntry(
+  db: D1Database,
+  id: string,
+  memberId: string,
+  viewing: Viewing,
+  now: number,
+  scores: D1PreparedStatement[] = [],
+) {
+  const { watchedOn, rating, handRating, review } = viewing;
+  const sql = 'UPDATE diary_entries SET watched_on = ?, rating = ?, hand_rating = ? WHERE id = ? AND member_id = ?';
+  const entry = db.prepare(sql).bind(watchedOn, rating, handRating, id, memberId);
+  await db.batch([entry, writeReview(db, id, memberId, review, now), ...scores]);
 }
 
 export async function deleteEntry(db: D1Database, id: string, memberId: string) {

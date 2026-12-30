@@ -1,13 +1,13 @@
 import { type FormEvent, useState } from 'react';
-import { type Entry, type Film, post, sentence, sessionIsStale } from '../api';
+import { type Entry, type Film, post, type Score, sentence, sessionIsStale } from '../api';
 import { BackLink } from '../BackLink';
 import { Loading } from '../Loading';
 import { navigate } from '../navigate';
 import { Poster } from '../Poster';
-import { StarRating } from '../StarRating';
+import { Average, StarRating } from '../StarRating';
 import { useLoad } from '../useLoad';
 
-type FormProps = { film: Film; entry?: Entry; onSessionChanged: () => void };
+type FormProps = { film: Film; categories?: Score[]; entry?: Entry; onSessionChanged: () => void };
 
 function today() {
   const now = new Date();
@@ -15,12 +15,18 @@ function today() {
 }
 
 /** Adds a viewing of a film to the diary, or changes one. */
-function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
+function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormProps) {
   const [watchedOn, setWatchedOn] = useState(entry ? (entry.watchedOn ?? '') : today());
-  const [rating, setRating] = useState(entry?.rating ?? 0);
+  // The note of a viewing saved with scores is their average: the one set by hand was kept aside.
+  const [rating, setRating] = useState((entry?.scores?.length ? entry.handRating : entry?.rating) ?? 0);
+  const [scores, setScores] = useState(() => Object.fromEntries(categories.map((c) => [c.id, c.score ?? 0])));
   const [review, setReview] = useState(entry?.review ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const given = Object.values(scores).filter((score) => score > 0);
+  // Rounded to the nearest half star, a tie upwards, as the server does.
+  const average = given.length ? Math.round((given.reduce((sum, s) => sum + s, 0) * 2) / given.length) / 2 : null;
 
   const back = entry
     ? { href: '/diary', label: 'Retour à mon journal' }
@@ -33,7 +39,16 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
     try {
       const address = entry ? `/api/entries/${entry.id}` : '/api/entries';
       const from = location.pathname;
-      await post(address, { filmId: film.id, watchedOn, rating: rating ? String(rating) : '', review });
+      const text = (value: number) => (value ? String(value) : '');
+      await post(address, {
+        filmId: film.id,
+        watchedOn,
+        rating: average === null ? text(rating) : '',
+        // The note set by hand, sent with scores too for the server to keep it.
+        handRating: text(rating),
+        scores: Object.fromEntries(Object.entries(scores).map(([id, score]) => [id, text(score)])),
+        review,
+      });
       // Not if the person has gone to another screen while it saved.
       if (location.pathname === from) navigate('/diary');
     } catch (failure) {
@@ -56,7 +71,22 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
           <p className="muted">{film.year ? `Sorti en ${film.year}` : 'Année inconnue'}</p>
         </div>
         <form className="stack" onSubmit={save}>
-          <StarRating value={rating} onChange={setRating} />
+          {average === null && <StarRating value={rating} onChange={setRating} />}
+          {categories.length > 0 && (
+            <>
+              <Average value={average} />
+              <h2>Mes catégories</h2>
+              {categories.map((category) => (
+                <StarRating
+                  key={category.id}
+                  category={category.name}
+                  deleted={category.deleted}
+                  value={scores[category.id] ?? 0}
+                  onChange={(value) => setScores((all) => ({ ...all, [category.id]: value }))}
+                />
+              ))}
+            </>
+          )}
           <label>
             Date de visionnage
             <input
@@ -85,13 +115,15 @@ function ViewingForm({ film, entry, onSessionChanged }: FormProps) {
 }
 
 export function AddViewing({ filmId, onSessionChanged }: { filmId: string; onSessionChanged: () => void }) {
-  const { data, error, load } = useLoad<{ film: Film }>(`/api/films/${filmId}`, onSessionChanged);
+  const { data, error, load } = useLoad<{ film: Film; categories: Score[] }>(`/api/films/${filmId}`, onSessionChanged);
   if (!data) return <Loading error={error} retry={load} />;
-  return <ViewingForm film={data.film} onSessionChanged={onSessionChanged} />;
+  return <ViewingForm film={data.film} categories={data.categories} onSessionChanged={onSessionChanged} />;
 }
 
 export function ChangeViewing({ entryId, onSessionChanged }: { entryId: string; onSessionChanged: () => void }) {
-  const { data, error, load } = useLoad<{ entry: Entry }>(`/api/entries/${entryId}`, onSessionChanged);
+  const address = `/api/entries/${entryId}`;
+  const { data, error, load } = useLoad<{ entry: Entry; categories: Score[] }>(address, onSessionChanged);
   if (!data) return <Loading error={error} retry={load} />;
-  return <ViewingForm film={data.entry.film} entry={data.entry} onSessionChanged={onSessionChanged} />;
+  const { entry, categories } = data;
+  return <ViewingForm film={entry.film} entry={entry} categories={categories} onSessionChanged={onSessionChanged} />;
 }

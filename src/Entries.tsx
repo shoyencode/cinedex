@@ -19,6 +19,12 @@ export function Entries({ entries, actions }: { entries: Entry[]; actions?: (ent
               {entry.rating !== null && <Stars value={entry.rating} />}{' '}
               {entry.rating === null ? 'Sans note' : `${entry.rating.toLocaleString('fr-FR')} / 5`}
             </p>
+            {entry.scores?.map((score) => (
+              <p key={score.id} className="muted">
+                {score.name}
+                {score.deleted && ' (catégorie supprimée)'} : {score.score?.toLocaleString('fr-FR')} / 5
+              </p>
+            ))}
             {entry.review && <p className="review">{entry.review}</p>}
             {actions && <div className="actions">{actions(entry)}</div>}
           </div>

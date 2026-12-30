@@ -64,6 +64,9 @@ export function Recover({ onRecovered }: { onRecovered: (passkey: string) => Pro
             <p>Ce navigateur ne gère pas les clés d'accès. Ouvrez ce lien dans Safari ou Chrome.</p>
           )}
           {error && <p role="alert">{error}</p>}
+          <a className="switch" href="/">
+            Se connecter
+          </a>
         </>
       )}
     </div>
