@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { openAccount } from './account';
 
 export const newForm = (page: Page) => page.getByRole('form', { name: 'Nouvelle catégorie' });
 export const editForm = (page: Page) => page.getByRole('form', { name: 'Modifier la catégorie' });
@@ -8,7 +9,8 @@ export const categories = (page: Page) => page.getByRole('list', { name: 'Mes ca
 export async function openCategories(page: Page) {
   await page.goto('/diary');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
-  // The account and its links are drawn with the diary's title: no need to wait long for this one.
+  await openAccount(page);
+  // Drawn with the rest of the account: no need to wait long for this one.
   await page.getByRole('link', { name: 'Mes catégories' }).click({ timeout: 1000 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes catégories');
 }

@@ -9,9 +9,22 @@ export async function otherPerson(browser: Browser, server?: { serve: (context: 
   return context.newPage();
 }
 
+/**
+ * From the diary or the members screen: shows what belongs to one's account, whether it sits at the bottom of the
+ * diary or on a screen of its own, reached by « Mon compte ».
+ */
+export async function openAccount(page: Page) {
+  const signOut = page.getByRole('button', { name: 'Se déconnecter' });
+  const way = page.getByRole('link', { name: 'Mon compte', exact: true });
+  await expect(signOut.or(way).first()).toBeVisible();
+  if (!(await signOut.isVisible())) await way.click();
+  await expect(signOut).toBeVisible();
+}
+
 /** From any signed-in screen: follows the links to the page where a member handles their data. */
 export async function openMyData(page: Page) {
   await page.goto('/diary');
+  await openAccount(page);
   await page.getByRole('link', { name: 'Mes données' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes données');
 }

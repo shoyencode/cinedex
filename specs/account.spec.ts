@@ -1,6 +1,15 @@
 import { createHash } from 'node:crypto';
 import type { Page, Response } from '@playwright/test';
-import { deleteAccount, deleteButton, download, exportButton, openMyData, otherPerson, values } from './account';
+import {
+  deleteAccount,
+  deleteButton,
+  download,
+  exportButton,
+  openAccount,
+  openMyData,
+  otherPerson,
+  values,
+} from './account';
 import { devicesOf, enrol, expectSignedOut, interceptWrite, replay, signIn } from './devices';
 import { entries, lighthouse, logViewing, midnight } from './films';
 import { createInvitation, ownerInvitationLink } from './members';
@@ -285,6 +294,7 @@ test('The invitation links of a deleted account no longer work', async ({ page, 
 
 test('The privacy page says that backups keep deleted data for 7 days', async ({ page }) => {
   await enrol(page);
+  await openAccount(page);
   await page.getByRole('link', { name: 'Confidentialité' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Confidentialité');
   const text = page.getByRole('main');
@@ -320,6 +330,7 @@ test('The data and privacy pages are accessible', async ({ page }) => {
   await expect(deleteButton(page)).toBeVisible();
   await checkAccessibility(page);
   await page.goto('/diary');
+  await openAccount(page);
   await page.getByRole('link', { name: 'Confidentialité' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Confidentialité');
   await checkAccessibility(page);

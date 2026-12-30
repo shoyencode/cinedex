@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Request as PageRequest } from '@playwright/test';
+import { openAccount } from './account';
 import { invitationLink } from './members';
 import { expect } from './support';
 
@@ -81,6 +82,7 @@ export const removeButtons = (page: Page) => passkeyItems(page).getByRole('butto
 /** From a signed-in screen, follows the link to the devices page. A confirmation the browser asks is accepted. */
 export async function openDevices(page: Page) {
   page.on('dialog', (dialog) => dialog.accept().catch(() => {}));
+  await openAccount(page);
   await page.getByRole('link', { name: 'Mes appareils' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes appareils');
 }
@@ -97,6 +99,7 @@ export async function addDevice(page: Page, devices: Devices) {
 
 export async function signOut(page: Page) {
   await page.goto('/diary');
+  await openAccount(page);
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expectSignedOut(page);
 }
