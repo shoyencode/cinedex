@@ -67,6 +67,7 @@ const addresses: Record<string, [string, object?]> = {
   'GET export': ['GET export'],
   'GET passkeys': ['GET passkeys'],
   'GET diary': ['GET diary'],
+  'GET cards': ['GET cards'],
   'GET members': ['GET members'],
   'GET members :id': ['GET members/friend'],
   'GET films :id': ['GET films/900001'],

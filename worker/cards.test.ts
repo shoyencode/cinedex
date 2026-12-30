@@ -5,7 +5,9 @@ import { testDatabase } from './test-db';
 test('a collection holds only the cards of its member, with the note that is shown', async () => {
   const db = testDatabase();
   const run = (sql: string) => db.d1.prepare(sql).run();
-  await run(`INSERT INTO members VALUES ('a', 'Camille', 'owner', 1), ('b', 'Sacha', 'member', 1)`);
+  await run(
+    `INSERT INTO members (id, display_name, role, created_at) VALUES ('a', 'Camille', 'owner', 1), ('b', 'Sacha', 'member', 1)`,
+  );
   for (const id of [1, 2, 3, 4])
     await run(`INSERT INTO films (tmdb_id, title, fetched_at) VALUES (${id}, 'F${id}', 1)`);
   // Film 3 has a note from one member and a review from the other. Film 4 only keeps a note aside, not shown.

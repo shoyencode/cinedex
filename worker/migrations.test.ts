@@ -34,7 +34,7 @@ test('the number of votes leaves every existing film, rating and review as it wa
   db.exec('PRAGMA foreign_keys = ON');
   const before = files.indexOf('0007_film_votes.sql');
   for (const file of files.slice(0, before)) db.exec(readFileSync(new URL(file, folder), 'utf8'));
-  db.exec(`INSERT INTO members VALUES ('m', 'Camille', 'owner', 1);
+  db.exec(`INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'Camille', 'owner', 1);
     INSERT INTO films (tmdb_id, title, fetched_at) VALUES (900001, 'Film', 1);
     INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, source, created_at)
       VALUES ('a', 'm', 900001, '2026-03-12', 7, 'app', 1);
