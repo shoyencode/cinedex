@@ -15,6 +15,7 @@ To update before adding any data or access.
 | Review: text, date of last change | The diary | D1 `reviews` | As its entry | Until emptied, or its entry is deleted |
 | Rating category: name, genres, date of creation and of deletion | Rate films on what the member cares about | D1 `categories` | Its member; other signed-in members see the name beside a score they are shown. Only its member changes or deletes it, or rates with it | Until the account is deleted: a deleted category stays, so that past viewings keep their scores |
 | Category score of a viewing | The note of that viewing | D1 `category_scores` | As its entry | Until removed, or its entry is deleted |
+| Test account on staging: the time when it stops (`test_until`), empty for everybody else | An agent tries the staging site without seeing anybody | D1 `members`, `invitations` | The application only | 4 hours at most, then deleted with all it wrote when the workflow closes it, or by the daily task |
 | Hash of a used `OWNER_CODE` | The code never works twice | D1 `invitations` | The application only | Forever; linked to no person |
 
 
@@ -33,4 +34,5 @@ Film search stores nothing. The text of a search goes by POST to our server, whi
 - A member deletes their own account, at once: the database removes with it everything that names them. The request names the account shown, so a page left open cannot delete another one. The owner can only leave once no other member is left.
 - A lost device: the owner makes a single-use link `/recover#<token>`, valid 7 days, for one member. It adds a passkey, ends every session of that member, and offers to remove the old passkeys. Whoever holds the link gets the account: the owner sends it to that person only.
 - The owner sets a new `OWNER_CODE` and types it on `/setup`: it adds a passkey to their account and ends its sessions.
+- A test account (`TEST_ACCOUNTS`, never in production) is a member that sees only itself and that nobody sees. The server names it, so no answer tells which names exist. The workflow `test-account` opens one at a time on staging, from the hash of an invitation that the agent keeps: every agent can start it, it holds the Cloudflare token, and it stops opening on 2027-01-25. What a test account can still learn: whether a film was already added by someone, never by whom, from the speed of its page. While one is open, the owner cannot delete their own account.
 - The reusable links `/join#dev-member` and `/join#dev-owner` exist in mode `dev` only.

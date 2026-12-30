@@ -11,7 +11,10 @@ const viewing = { filmId, watchedOn: '2026-03-12', rating: '3,5', review: 'Mine.
 function setUp() {
   const db = testDatabase();
   for (const id of ['author', 'other'])
-    db.d1.prepare("INSERT INTO members VALUES (?, ?, 'member', 0)").bind(id, id).run();
+    db.d1
+      .prepare("INSERT INTO members (id, display_name, role, created_at) VALUES (?, ?, 'member', 0)")
+      .bind(id, id)
+      .run();
   return { db, env: { DB: db.d1, TMDB_FIXTURES: '1' } as Env };
 }
 

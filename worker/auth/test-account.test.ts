@@ -1,0 +1,176 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { respond } from '../api';
+import { deleteOldTests, joinWithInvitation } from '../data/accounts';
+import type { Env } from '../env';
+import { testDatabase } from '../test-db';
+import { findGrant, registrationOptions } from './registration';
+import { openSession } from './session';
+import { hash } from './tokens';
+
+const origin = 'https://example.test';
+const now = Date.now();
+const hour = 60 * 60 * 1000;
+const mark = 'Zebulon';
+
+/** A friend whose name, review and passkey all carry the mark, and a test account that joined by its invitation. */
+async function setUp(friends = true) {
+  const { d1, rows } = testDatabase();
+  const env = { DB: d1, RP_ID: 'example.test', ORIGINS: origin, TMDB_FIXTURES: '1', TEST_ACCOUNTS: '1' } as Env;
+  const run = (sql: string) => d1.prepare(sql).run();
+  await run(`INSERT INTO films VALUES (900001, 'Le Phare de papier', 'x', '1998-05-06', NULL, '[]', ${now})`);
+  if (friends) {
+    await run(
+      `INSERT INTO members (id, display_name, role, created_at) VALUES ('boss', '${mark} boss', 'owner', 0), ('friend', '${mark}', 'member', 0)`,
+    );
+    await run(`INSERT INTO passkeys VALUES ('${mark}-key', 'friend', 'k', 0, '', 0)`);
+    await run("INSERT INTO diary_entries VALUES ('seen', 'friend', 900001, '2026-01-01', 8, 'app', NULL, 0)");
+    await run(`INSERT INTO reviews VALUES ('seen', '${mark} was here', 0)`);
+    await run(`INSERT INTO categories VALUES ('taste', 'friend', '${mark} taste', 'taste', NULL, 0, NULL)`);
+    await run("INSERT INTO category_scores VALUES ('seen', 'taste', 9)");
+  }
+  const link = await hash('link');
+  await run(
+    `INSERT INTO invitations (token_hash, kind, expires_at, test_until) VALUES ('${link}', 'join', 0, ${now + 2 * hour})`,
+  );
+  const passkey = { credentialId: 'robot-key', publicKey: 'k', counter: 0, transports: '' };
+  expect(await joinWithInvitation(d1, { id: 'robot', name: 'Test 1', role: 'member' }, passkey, link, now)).toBe(true);
+  const cookie = async (id: string) => (await openSession(d1, id, now)).split(';')[0] ?? '';
+  const robot = await cookie('robot');
+  const ask = (address: string, body: object = {}, as = robot, at = now) => {
+    const [method = '', path = ''] = address.split(' ');
+    const init = { method, headers: { origin, cookie: as }, ...(method === 'POST' && { body: JSON.stringify(body) }) };
+    return respond(new Request(`${origin}/api/${path}`, init), env, at);
+  };
+  return { env, rows, ask, cookie };
+}
+
+/** Every address of worker/api.ts, with the friend's own ids where an id goes. */
+const addresses: Record<string, [string, object?]> = {
+  'GET me': ['GET me'],
+  'GET export': ['GET export'],
+  'GET passkeys': ['GET passkeys'],
+  'GET diary': ['GET diary'],
+  'GET members': ['GET members'],
+  'GET members :id': ['GET members/friend'],
+  'GET films :id': ['GET films/900001'],
+  'GET entries :id': ['GET entries/seen'],
+  'GET categories': ['GET categories'],
+  'POST categories': ['POST categories', { name: `${mark} taste`, genres: null }],
+  'POST categories :id': ['POST categories/taste', { name: 'taken', genres: null }],
+  'POST categories :id delete': ['POST categories/taste/delete'],
+  'GET popular': ['GET popular'],
+  'POST search': ['POST search', { query: mark }],
+  'POST entries': ['POST entries', { filmId: 900001, watchedOn: '2026-01-02', rating: null, review: '' }],
+  'POST entries :id': ['POST entries/seen', { watchedOn: '2026-01-02', rating: null, review: 'taken' }],
+  'POST entries :id delete': ['POST entries/seen/delete'],
+};
+const signIn: Record<string, object> = {
+  invitations: {},
+  recoveries: { memberId: 'friend' },
+  'account/delete': { memberId: 'friend' },
+  'passkeys/options': {},
+  passkeys: { response: {} },
+  'passkeys/remove': { id: `${mark}-key` },
+  'passkeys/remove-others': { id: `${mark}-key` },
+};
+
+/** Before anybody is signed in: these hold a link, a code or a passkey, never the identity of a test account. */
+const visitor = ['invitation', 'recover', 'recover/options', 'recovery', 'register', 'register/options'];
+const signedOut = [...visitor, 'sign-in', 'sign-in/options', 'sign-out'];
+
+test('no address is missing from this file', () => {
+  const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const found = (code: string, pattern: RegExp) =>
+    [...new Set([...code.matchAll(pattern)].map((name) => name[1]))].sort();
+  expect(found(read('../api.ts'), /case '([^']+)'/g)).toEqual(Object.keys(addresses).sort());
+  // Nothing is answered before that list, but these.
+  expect(found(read('../api.ts'), /'(\/api\/[^']*)'/g)).toEqual(['/api/auth/', '/api/health']);
+  const routes = read('./routes.ts');
+  const named = /(?:case|route [!=]==|\[|, |startsWith\()\s*'([a-z][a-z/-]*)'(?=:|\)|,|\]| )/g;
+  const known = [...found(routes, named), ...found(read('./devices.ts'), /case '([^']+)'/g)];
+  const ignored = ['origin', 'owner', 'owner-only', 'signed-out', 'body', 'too-large'];
+  const addressesOfSignIn = [...new Set(known)].filter((name) => !ignored.includes(name as string)).sort();
+  expect(addressesOfSignIn).toEqual([...Object.keys(signIn), ...signedOut].sort());
+});
+
+test('a test account gets the same answers whether there are friends or not', async () => {
+  const answers = async (friends: boolean) => {
+    const { ask } = await setUp(friends);
+    const all: Record<string, string> = {};
+    const calls = [
+      ...Object.values(addresses),
+      ...Object.entries(signIn).map(([route, body]) => [`POST auth/${route}`, body]),
+    ];
+    for (const [address, body] of calls as [string, object?][]) {
+      const response = await ask(address, body);
+      // What is drawn at random or dated: ids, challenges.
+      const text = (await response.text()).replace(/"(id|challenge|createdAt)":"[^"]*"/g, '"$1":""');
+      all[address] = `${response.status} ${text}`;
+    }
+    return all;
+  };
+  expect(await answers(true)).toEqual(await answers(false));
+});
+
+test('a test account reads and changes nothing of anybody else, on every address', async () => {
+  const { ask, rows } = await setUp();
+  const ofFriend = () =>
+    ['diary_entries', 'categories'].map((table) => rows(`SELECT * FROM ${table} WHERE member_id = 'friend'`));
+  const before = ofFriend();
+  for (const [address, body] of Object.values(addresses)) {
+    const response = await ask(address, body);
+    expect(response.status, address).toBeLessThan(500);
+    expect(await response.text(), address).not.toContain(mark);
+  }
+  for (const [route, body] of Object.entries(signIn)) {
+    const response = await ask(`POST auth/${route}`, body);
+    expect(await response.text(), route).not.toContain(mark);
+    if (route !== 'passkeys/options') expect(response.status, route).toBeGreaterThanOrEqual(400);
+  }
+  expect((await ask('GET members/friend')).status).toBe(404);
+  expect((await (await ask('GET members')).json()) as object).toEqual({ members: [{ id: 'robot', name: 'Test 1' }] });
+  expect(ofFriend()).toEqual(before);
+  expect(rows('SELECT body FROM reviews')).toEqual([{ body: `${mark} was here` }]);
+  expect(rows('SELECT score FROM category_scores')).toEqual([{ score: 9 }]);
+  expect(rows('SELECT id FROM members')).toHaveLength(3);
+});
+
+test('the others do not see a test account', async () => {
+  const { ask, cookie } = await setUp();
+  const friend = await cookie('friend');
+  expect(await (await ask('GET members', {}, friend)).text()).not.toContain('Test 1');
+  expect((await ask('GET members/robot', {}, friend)).status).toBe(404);
+  expect(await (await ask('GET members/boss', {}, friend)).text()).toContain(mark);
+});
+
+test('a test account stops at its time, then goes with all it wrote', async () => {
+  const { env, ask, rows } = await setUp();
+  const { id } = (await (await ask('POST categories', { name: 'mine', genres: null })).json()) as { id: string };
+  const scores = { [id]: '4' };
+  await ask('POST entries', { filmId: 900001, watchedOn: '2026-01-02', rating: null, review: 'mine', scores });
+  expect(rows('SELECT id FROM diary_entries')).toHaveLength(2);
+  expect(rows('SELECT score FROM category_scores')).toHaveLength(2);
+  const copy = await (await ask('GET export')).text();
+  expect(copy).toContain('mine');
+  expect(copy).not.toContain(mark);
+  expect((await ask('GET me', {}, undefined, now + 2 * hour)).status).toBe(401);
+  await deleteOldTests(env.DB, now + 2 * hour);
+  expect(rows('SELECT id FROM members ORDER BY id')).toEqual([{ id: 'boss' }, { id: 'friend' }]);
+  expect(rows('SELECT id FROM diary_entries')).toEqual([{ id: 'seen' }]);
+  expect(rows('SELECT id FROM categories')).toEqual([{ id: 'taste' }]);
+  expect(rows('SELECT score FROM category_scores')).toEqual([{ score: 9 }]);
+  expect(rows('SELECT token_hash FROM invitations')).toEqual([]);
+});
+
+test('a test invitation does nothing where test accounts are off, and never says that a name exists', async () => {
+  const { env } = await setUp();
+  const add = `INSERT INTO invitations (token_hash, kind, expires_at, test_until) VALUES ('${await hash('two')}', 'join', 0, ${now + hour})`;
+  await env.DB.prepare(add).run();
+  expect(await findGrant(env, { invitation: 'two' }, now)).toMatchObject({ role: 'member', test: true });
+  expect((await registrationOptions(env, { invitation: 'two', name: mark }, now)).user.name).toMatch(/^Test /);
+  await expect(findGrant({ ...env, TEST_ACCOUNTS: undefined }, { invitation: 'two' }, now)).rejects.toMatchObject({
+    code: 'invitation',
+  });
+});

@@ -9,15 +9,18 @@ import { testDatabase } from './test-db';
 
 function setUp() {
   const db = testDatabase();
-  db.d1.prepare("INSERT INTO members VALUES ('a', 'Ada', 'member', 0)").bind().run();
+  db.d1
+    .prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('a', 'Ada', 'member', 0)")
+    .bind()
+    .run();
   return { DB: db.d1, ORIGINS: 'https://example.test' } as Env;
 }
 
 test('gives only the name of a member and their diary', async () => {
   const env = setUp();
-  expect(await members(env)).toEqual({ members: [{ id: 'a', name: 'Ada' }] });
-  expect(await profile(env, 'a', 0)).toEqual({ name: 'Ada', entries: [] });
-  await expect(profile(env, 'nobody', 0)).rejects.toMatchObject({ status: 404 });
+  expect(await members(env, 'a')).toEqual({ members: [{ id: 'a', name: 'Ada' }] });
+  expect(await profile(env, 'a', 'a', 0)).toEqual({ name: 'Ada', entries: [] });
+  await expect(profile(env, 'nobody', 'a', 0)).rejects.toMatchObject({ status: 404 });
 });
 
 test.each(['members', 'members/a', 'diary', 'films/1', 'entries/x'])('refuses %s to a visitor', async (path) => {

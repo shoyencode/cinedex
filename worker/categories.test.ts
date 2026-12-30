@@ -12,7 +12,10 @@ const now = Date.parse('2026-06-01T12:00:00Z');
 /** A member with a category, and a viewing scored with it. */
 async function setUp() {
   const db = testDatabase();
-  db.d1.prepare("INSERT INTO members VALUES ('a', 'Ada', 'member', 0)").bind().run();
+  db.d1
+    .prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('a', 'Ada', 'member', 0)")
+    .bind()
+    .run();
   const env = { DB: db.d1, ORIGINS: origin, TMDB_FIXTURES: '1' } as Env;
   const category = (await addCategory(env.DB, 'a', { name: 'Picture', genres: null }, now)).id;
   const viewing = { filmId: 900001, watchedOn: '2026-03-12', scores: { [category]: '4' } };
@@ -46,7 +49,10 @@ test('gives a visitor no category and no score, on any address that holds them',
 test('still shows the other members the score of a category since deleted, marked as such', async () => {
   const { env, category } = await setUp();
   await removeCategory(env.DB, 'a', category, now);
-  expect(await profile(env, 'a', now)).toMatchObject({
+  await env.DB.prepare(
+    "INSERT INTO members (id, display_name, role, created_at) VALUES ('b', 'Bob', 'member', 0)",
+  ).run();
+  expect(await profile(env, 'a', 'b', now)).toMatchObject({
     entries: [{ rating: 4, scores: [{ name: 'Picture', score: 4, deleted: true }] }],
   });
 });

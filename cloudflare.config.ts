@@ -38,6 +38,7 @@ export default defineConfig(({ mode }) => {
         DB: bindings.d1(mode === 'dev' ? { id: '00000000-0000-4000-8000-000000000000' } : { name: `${name}-db` }),
         RP_ID: bindings.text(host),
         ORIGINS: bindings.text(origins),
+        ...(mode === 'production' ? {} : { TEST_ACCOUNTS: bindings.text('1') }),
         ...devOnly,
       },
     },
