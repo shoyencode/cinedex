@@ -25,13 +25,18 @@ const clocks = 'La Saison des horloges';
 const march = /12 mars 2026|12\/03\/2026/;
 const entry = (page: Page, title: string) => entries(page).filter({ hasText: title });
 
-/** Invented films of distinct titles, with a row of diary.csv for each. */
-function many(count: number) {
+/**
+ * Invented films of distinct titles, with a row of diary.csv for each. With `english`, the name in the file is only
+ * the English title of the film: finding it may take a search in each language.
+ */
+function many(count: number, { english = false } = {}) {
   const films: Film[] = [];
   const rows: Row[] = [];
   for (let index = 1; index <= count; index += 1) {
-    const title = `Invented Reel ${String(index).padStart(4, '0')}`;
-    films.push({ title, year: 2001 });
+    const number = String(index).padStart(4, '0');
+    const title = `Invented Reel ${number}`;
+    const translated = { title: `Bobine inventée ${number}`, en: title, original: `Rullo inventato ${number}` };
+    films.push({ ...(english ? translated : { title }), year: 2001 });
     rows.push({ name: title, year: 2001, watched: '2026-03-12', rating: '3' });
   }
   return { films, rows };
@@ -119,6 +124,7 @@ test('Importing adds nothing twice, fills what is missing and replaces nothing t
     // Twice the same film on the same day: one viewing, and the second row only fills what the first lacks.
     { name: clocks, year: 2019, watched: '2026-01-05', rating: '1' },
     { name: clocks, year: 2019, watched: '2026-01-05', rating: '5', review: 'Second row.' },
+    { name: clocks, year: 2019, watched: '2026-01-05', review: 'Third row.' },
     // The same film another day is another viewing.
     { name: lighthouse, year: 1998, watched: '2026-04-20', rating: '5', rewatch: 'Yes' },
   ];
@@ -132,6 +138,7 @@ test('Importing adds nothing twice, fills what is missing and replaces nothing t
     await expect(entry(page, midnight)).toContainText('Written by hand.');
     await expect(entry(page, clocks)).toContainText(/1 (\/|sur) 5/);
     await expect(entry(page, clocks)).toContainText('Second row.');
+    await expect(entries(page).filter({ hasText: 'Third row.' })).toHaveCount(0);
     await expect(entries(page).filter({ hasText: 'Not this one.' })).toHaveCount(0);
   }
   // diary.csv has no review: the viewings added by hand only get the missing note.
@@ -223,6 +230,8 @@ test('A row without a watched date, or that the diary refuses, is listed and the
     { name: 'Impossible Day', year: 2002, watched: '2026-02-30' },
     { name: 'Not Yet Seen', year: 2003, watched: '2999-01-01' },
     { name: 'Before Cinema', year: 2004, watched: '1700-01-01' },
+    // Tomorrow is the last day the diary takes.
+    { name: 'Later This Week', year: 2009, watched: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) },
     { name: 'Odd Note', year: 2005, watched: '2026-03-12', rating: '3.7' },
     { name: 'Too Many Stars', year: 2006, watched: '2026-03-12', rating: '6' },
     { name: 'No Star At All', year: 2008, watched: '2026-03-12', rating: '0' },
@@ -274,7 +283,7 @@ test('A file without the expected columns, or unreadable, is refused and adds no
 
 test('A history of 500 rows goes through in several requests, with its progress shown', async ({ page }) => {
   test.setTimeout(90_000);
-  const { films, rows } = many(500);
+  const { films, rows } = many(500, { english: true });
   const server = await joinWith(page, films);
   await openImport(page);
 
