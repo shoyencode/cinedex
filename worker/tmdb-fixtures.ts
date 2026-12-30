@@ -1,9 +1,9 @@
-// Invented films, served in mode "dev" instead of TMDB (TMDB_FIXTURES=1). Their posters are drawn here.
+// Invented films, served in mode "dev" instead of TMDB (TMDB_FIXTURES=1). Their posters are in public/.
 import type { TmdbFilm } from './tmdb';
 
+// Files, as the content security policy refuses images written into their address.
 function poster(colour: string) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 3"><rect width="2" height="3" fill="${colour}"/><circle cx="1" cy="1" r="0.5" fill="#fde68a"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  return `/fixture-posters/${colour.slice(1)}.svg`;
 }
 
 function film(tmdbId: number, title: string, releaseDate: string, posterPath: string | null): TmdbFilm {
