@@ -164,6 +164,7 @@ test("An added category is the member's own, and no score travels with it", asyn
 
   // And the other way round.
   await deleteCategory(friend, 'Scénario');
+  await expect(categories(friend)).toHaveCount(1);
   await fillCategory(await openCategory(friend, 'Image'), 'Lumière');
   await editForm(friend).getByRole('button', { name: 'Enregistrer' }).click();
   await expect(item(categories(friend), 'Lumière')).toBeVisible();
