@@ -1,5 +1,5 @@
 import type { APIResponse, Page, Response } from '@playwright/test';
-import { download, openMyData } from './account';
+import { download, openAccount, openMyData } from './account';
 import { entries, lighthouse, logViewing, openViewing, popular } from './films';
 import { diaryCsv, importFile } from './import';
 import { createInvitation, join, ownerInvitationLink } from './members';
@@ -64,9 +64,11 @@ test('Every screen and file comes with the security headers', async ({ page }) =
   }
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
+  // The picture of the home screen is asked for after the page has loaded: wait until every kind has arrived.
+  await expect
+    .poll(() => files.map((answer) => answer.request().resourceType()))
+    .toEqual(expect.arrayContaining(['document', 'script', 'stylesheet', 'font', 'image']));
   for (const answer of files) expectSafe(answer);
-  const kinds = new Set(files.map((answer) => answer.request().resourceType()));
-  expect([...kinds]).toEqual(expect.arrayContaining(['document', 'script', 'stylesheet', 'font', 'image']));
   for (const file of ['/icon.svg', '/tmdb-logo.svg', '/manifest.webmanifest']) {
     expectSafe(await page.request.get(file));
   }
@@ -191,6 +193,7 @@ test('Passkeys, copying a link, the data download and installing still work', as
   expect((await download(page)).name).toMatch(/\.json$/);
 
   await page.goto('/diary');
+  await openAccount(page);
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await page.getByRole('button', { name: "Me connecter avec ma clé d'accès" }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
