@@ -120,10 +120,9 @@ test('A later import fills a missing note or review without a date, and replaces
   await join(page);
   await logViewing(page, midnight, { date: '2026-03-14', rating: '3' });
   await importZip(page, { watched: [film(lighthouse)] });
-  await importZip(page, {
-    reviews: [film(lighthouse, { review: 'Filled later.' })],
-    ratings: [film(lighthouse, { rating: '4' })],
-  });
+  await importZip(page, { reviews: [film(lighthouse, { review: 'Filled later.' })] });
+  // Alone: ratings.csv adds nothing for a film that the same .zip lists in reviews.csv.
+  await importZip(page, { ratings: [film(lighthouse, { rating: '4' })] });
   await importZip(page, {
     reviews: [
       film(lighthouse, { rating: '1', review: 'Not this one.' }),
