@@ -1,3 +1,4 @@
+import { openAccount } from './account';
 import { entries, lighthouse, logViewing, midnight, results } from './films';
 import { join } from './members';
 import { expect, test } from './support';
@@ -73,11 +74,14 @@ test('A change of screen shows the member who is signed in now', async ({ page, 
   // In another tab of the same browser, one member signs out and another one joins.
   const tab = await context.newPage();
   await tab.goto('/diary');
+  await openAccount(tab);
   await tab.getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(tab.getByRole('heading', { name: 'Se connecter' })).toBeVisible();
   const second = await join(tab);
 
   await page.getByRole('link', { name: 'Journal', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+  await openAccount(page);
   await expect(page.getByText(second, { exact: true })).toBeVisible();
   await expect(page.getByText(first, { exact: true })).toHaveCount(0);
 });

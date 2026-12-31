@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { openAccount } from './account';
 import { expect } from './support';
 
 /** The title and the heading of the import screen, and the link to it in the account. */
@@ -8,7 +9,8 @@ export const importTitle = 'Importer depuis Letterboxd';
 export async function openImport(page: Page) {
   await page.goto('/diary');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
-  // The account and its links are drawn with the diary's title: no need to wait long for this one.
+  await openAccount(page);
+  // Drawn with the rest of the account: no need to wait long for this one.
   const link = page.getByRole('link', { name: importTitle });
   await expect(link).toBeVisible({ timeout: 200 });
   await link.click();

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page } from '@playwright/test';
+import { openAccount } from './account';
 
 /** Reusable invitation of mode "dev" (DEV_INVITATION), so each test can enrol its own member. */
 export const invitationLink = '/join#dev-member';
@@ -39,6 +40,7 @@ export async function join(page: Page, link = invitationLink) {
 
 /** As the signed-in owner, on their diary: creates an invitation link and returns it. */
 export async function createInvitation(owner: Page) {
+  await openAccount(owner);
   await owner.getByRole('button', { name: "Créer un lien d'invitation" }).click();
   const field = owner.getByLabel("Lien d'invitation");
   await expect(field).toHaveValue(/\/join#.+/);

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Browser } from '@playwright/test';
+import { openAccount } from './account';
 import {
   createRecoveryLink,
   devicesOf,
@@ -53,6 +54,7 @@ test('A member who lost a phone recovers with a link from the owner, and every o
   }
   // The new phone is signed in to the account of the member, not to a new one.
   await phone.goto('/diary');
+  await openAccount(phone);
   await expect(phone.getByText(member.name)).toBeVisible();
   // The owner stays signed in.
   await owner.reload();

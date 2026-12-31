@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { openAccount } from './account';
 import { createInvitation, invitationLink, join, ownerInvitationLink } from './members';
 import { checkAccessibility, cutData, expect, holdData, test } from './support';
 
@@ -34,6 +35,7 @@ test('The join page is accessible', async ({ page }) => {
 
 test('A member who signs out can sign in again with their passkey', async ({ page }) => {
   const name = await join(page);
+  await openAccount(page);
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await expectSignInPage(page);
   await page.goto('/diary');
@@ -41,6 +43,7 @@ test('A member who signs out can sign in again with their passkey', async ({ pag
 
   await page.getByRole('button', { name: "Me connecter avec ma clé d'accès" }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
+  await openAccount(page);
   await expect(page.getByText(name)).toBeVisible();
 });
 
@@ -58,6 +61,7 @@ test('The owner creates an invitation link and a friend joins with it', async ({
     'addresses that carry the token',
   ).toEqual([]);
   // Only the owner invites.
+  await openAccount(friend);
   await expect(friend.getByRole('button', { name: "Créer un lien d'invitation" })).toHaveCount(0);
   await friend.context().close();
 });
