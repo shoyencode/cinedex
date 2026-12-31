@@ -149,7 +149,8 @@ test('After a .zip, the screen says what was left out', async ({ page }) => {
   await join(page);
   await importZip(page, both);
   const screen = page.getByRole('main');
-  for (const words of [/sans date/i, /à voir/i, /j.aime/i, /listes/i, /commentaires/i]) {
+  // Films without a date are now added: see import-undated.spec.ts (issue #47).
+  for (const words of [/à voir/i, /j.aime/i, /listes/i, /commentaires/i]) {
     await expect(screen).toContainText(words);
   }
   await checkAccessibility(page);
