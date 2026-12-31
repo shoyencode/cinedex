@@ -5,8 +5,21 @@ import { ZipError } from '../zip';
 
 type Answer = { processed: number; refused: number[]; retryAfter?: number };
 
-/** How far an import is. `refused` are the rows that did not reach the diary. */
-type Progress = { done: number; total: number; refused: Row[]; waiting: boolean; undated?: boolean };
+type Listed = Pick<Row, 'name' | 'year'>;
+
+/**
+ * How far an import is. `viewings` rows go to the diary and `toSee` to the list of films to see; `refused` and
+ * `missed` are those that did not reach them.
+ */
+type Progress = {
+  done: number;
+  viewings: number;
+  toSee: number;
+  refused: Row[];
+  missed: Listed[];
+  waiting: boolean;
+  undated?: boolean;
+};
 
 // How many times in a row TMDB may refuse everything before the import stops.
 const patience = 5;
@@ -39,27 +52,42 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
     };
   }, []);
 
-  async function send(rows: Row[]) {
+  async function send(rows: Row[], toSee: Listed[]) {
     const refused: Row[] = [];
-    let done = 0;
-    let refusals = 0;
-    while (done < rows.length && !left.current) {
-      setProgress({ done, total: rows.length, refused: [...refused], waiting: refusals > 0 });
-      const chunk = rows.slice(done, done + nextChunk(rows, done));
-      const answer = await post<Answer>('/api/import', { rows: chunk });
-      for (const index of answer.refused) refused.push(chunk[index] as Row);
-      done += answer.processed;
-      if (answer.retryAfter === undefined) {
-        refusals = 0;
-        continue;
+    const missed: Listed[] = [];
+    let before = 0;
+    const show = (done: number, waiting: boolean, undated?: boolean) => {
+      const counts = { viewings: rows.length, toSee: toSee.length, refused: [...refused], missed: [...missed] };
+      setProgress({ done, waiting, undated, ...counts });
+    };
+    // Each list has its own address: a film to see is never a viewing.
+    async function sendList<T extends Listed>(address: string, list: T[], left_out: T[]) {
+      let done = 0;
+      let refusals = 0;
+      while (done < list.length && !left.current) {
+        show(before + done, refusals > 0);
+        const chunk = list.slice(done, done + nextChunk(list, done));
+        const answer = await post<Answer>(address, { rows: chunk });
+        for (const index of answer.refused) left_out.push(chunk[index] as T);
+        done += answer.processed;
+        if (answer.retryAfter === undefined) {
+          refusals = 0;
+          continue;
+        }
+        refusals = answer.processed ? 1 : refusals + 1;
+        if (refusals > patience) throw new Error('busy');
+        show(before + done, true);
+        await new Promise((resolve) => setTimeout(resolve, (answer.retryAfter as number) * 1000));
       }
-      refusals = answer.processed ? 1 : refusals + 1;
-      if (refusals > patience) throw new Error('busy');
-      setProgress({ done, total: rows.length, refused: [...refused], waiting: true });
-      await new Promise((resolve) => setTimeout(resolve, (answer.retryAfter as number) * 1000));
+      before += done;
     }
-    const undated = rows.some((row) => row.undated && !refused.includes(row));
-    setProgress({ done, total: rows.length, refused, waiting: false, undated });
+    await sendList('/api/import', rows, refused);
+    await sendList('/api/watchlist', toSee, missed);
+    show(
+      before,
+      false,
+      rows.some((row) => row.undated && !refused.includes(row)),
+    );
   }
 
   async function submit(event: FormEvent) {
@@ -76,7 +104,7 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       const archive = zip ? await readArchive(chosen) : undefined;
       setSkipped(!!archive?.skipped);
       const rows = zip ? archive?.rows : readExport(await chosen.text().catch(() => ''));
-      if (rows) await send(rows);
+      if (rows) await send(rows, archive?.toSee ?? []);
       else setError(zip ? empty : unreadable);
     } catch (failure) {
       if (failure instanceof ZipError) setError(refusedZip[failure.reason]);
@@ -91,15 +119,18 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
   const finished = !running && !error && progress;
   let status = '';
   if (finished) {
-    const added = progress.total - progress.refused.length;
-    status = `Import terminé : ${added} sur ${progress.total} lignes dans votre journal.`;
+    const added = progress.viewings - progress.refused.length;
+    status = `Import terminé : ${added} sur ${progress.viewings} lignes dans votre journal.`;
+    if (progress.toSee) {
+      status += ` ${progress.toSee - progress.missed.length} sur ${progress.toSee} films dans « Films à voir ».`;
+    }
     if (progress.undated) {
       status += ' Les films sans date qui manquaient à votre journal sont à la fin, en « Date inconnue ».';
     }
     if (skipped) status += ` ${noDiary}`;
   } else if (running && progress) {
     const wait = progress.waiting ? "TMDB est très sollicité, l'import reprend tout seul. " : '';
-    status = `${wait}${progress.done} sur ${progress.total} lignes traitées. Restez sur cette page.`;
+    status = `${wait}${progress.done} sur ${progress.viewings + progress.toSee} lignes traitées. Restez sur cette page.`;
   }
 
   return (
@@ -114,8 +145,9 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       </ol>
       <p className="muted">
         Le fichier est lu sur votre appareil. Seuls le titre, l'année, la date de visionnage, la note et la critique
-        sont envoyés. Les dossiers «&nbsp;deleted&nbsp;» et «&nbsp;orphaned&nbsp;» du .zip ne sont pas importés.
-        Importer deux fois n'ajoute rien en double.
+        sont envoyés. De la liste à voir du .zip, seuls le titre et l'année le sont, et vous seul la voyez. Les dossiers
+        «&nbsp;deleted&nbsp;» et «&nbsp;orphaned&nbsp;» du .zip ne sont pas importés. Importer deux fois n'ajoute rien
+        en double.
       </p>
       <p className="muted">
         Du .zip, les films notés ou vus sans date s'ajoutent aussi, sans date, s'ils manquent à votre journal. Les
@@ -131,29 +163,31 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
         </button>
       </form>
       {running && progress && (
-        <progress aria-label="Avancement de l'import" max={progress.total} value={progress.done} />
+        <progress aria-label="Avancement de l'import" max={progress.viewings + progress.toSee} value={progress.done} />
       )}
       <p role="status">{status}</p>
       {error && <p role="alert">{error}</p>}
-      {finished && zipped && <p>Pas importés : votre liste à voir, les j’aime, les listes et les commentaires.</p>}
-      {finished && progress.refused.length > 0 && (
+      {finished && zipped && <p>Pas importés : les j’aime, les listes et les commentaires.</p>}
+      {finished && progress.refused.length + progress.missed.length > 0 && (
         <>
           <h2 id="refused">Lignes non importées</h2>
           <p className="muted">
-            Film introuvable ou ambigu, date de visionnage absente, critique sans date qui n'a pas pu être gardée, ou
-            ligne refusée par le journal. Ajoutez-les à la main si besoin.
+            Film introuvable ou ambigu, année ou date de visionnage absente, critique sans date qui n'a pas pu être
+            gardée, ou ligne refusée par le journal. Ajoutez à la main ceux que vous avez vus, si besoin.
           </p>
           <ul className="refused" aria-labelledby="refused">
-            {progress.refused.map((row, index) => (
+            {[...progress.refused, ...progress.missed].map((row, index) => (
               // The list is shown once and never reordered, and two rows may be the same.
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
               <li key={index}>
                 <span>{row.year ? `${row.name} (${row.year})` : row.name}</span>
+                {index >= progress.refused.length && <span className="muted"> · liste à voir</span>}
               </li>
             ))}
           </ul>
         </>
       )}
+      {finished && progress.toSee > 0 && <a href="/watchlist">Voir mes films à voir</a>}
       {finished && (
         <a className="action" href="/diary">
           Voir mon journal

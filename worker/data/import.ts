@@ -8,6 +8,20 @@ export type Imported = { id: string; filmId: number; watchedOn: string | null; r
 const sent = `SELECT value ->> 'id' AS id, value ->> 'filmId' AS film, value ->> 'watchedOn' AS day,
   value ->> 'rating' AS rating, value ->> 'review' AS review FROM json_each(?)`;
 
+/** Adds the films or brings them up to date, in one statement. */
+export function saveFilms(db: D1Database, films: TmdbFilm[], now: number) {
+  return db
+    .prepare(
+      `INSERT INTO films (tmdb_id, title, original_title, release_date, poster_path, genre_ids, vote_count, fetched_at)
+      SELECT value ->> 'tmdbId', value ->> 'title', value ->> 'originalTitle', value ->> 'releaseDate',
+        value ->> 'posterPath', value ->> 'genreIds', value ->> 'voteCount', ? FROM json_each(?) WHERE true
+      ON CONFLICT (tmdb_id) DO UPDATE SET title = excluded.title, original_title = excluded.original_title,
+        release_date = excluded.release_date, poster_path = excluded.poster_path, genre_ids = excluded.genre_ids,
+        vote_count = excluded.vote_count, fetched_at = excluded.fetched_at`,
+    )
+    .bind(now, JSON.stringify(films));
+}
+
 /**
  * Adds the viewings that the diary of this member does not have, one per film and day, and fills a missing note or
  * review of those it has. A viewing without a date is only added for a film that the diary does not have at all, and
@@ -21,19 +35,9 @@ export async function importViewings(
   viewings: Imported[],
   now: number,
 ) {
-  const filmRows = JSON.stringify(films);
   const rows = JSON.stringify(viewings);
   await db.batch([
-    db
-      .prepare(
-        `INSERT INTO films (tmdb_id, title, original_title, release_date, poster_path, genre_ids, vote_count, fetched_at)
-        SELECT value ->> 'tmdbId', value ->> 'title', value ->> 'originalTitle', value ->> 'releaseDate',
-          value ->> 'posterPath', value ->> 'genreIds', value ->> 'voteCount', ? FROM json_each(?) WHERE true
-        ON CONFLICT (tmdb_id) DO UPDATE SET title = excluded.title, original_title = excluded.original_title,
-          release_date = excluded.release_date, poster_path = excluded.poster_path, genre_ids = excluded.genre_ids,
-          vote_count = excluded.vote_count, fetched_at = excluded.fetched_at`,
-      )
-      .bind(now, filmRows),
+    saveFilms(db, films, now),
     db
       .prepare(
         `UPDATE diary_entries SET rating = s.rating FROM (${sent}) AS s WHERE diary_entries.member_id = ?

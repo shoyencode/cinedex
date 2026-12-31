@@ -44,6 +44,7 @@ export function Account({ member, onSignedOut, onSessionChanged }: Props) {
           {link && <CopyLink key={link} link={link} label="Lien d'invitation" />}
         </section>
       )}
+      <a href="/watchlist">Films à voir</a>
       <a href="/categories">Mes catégories</a>
       <a href="/devices">Mes appareils</a>
       <a href="/import">Importer depuis Letterboxd</a>

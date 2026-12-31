@@ -6,19 +6,20 @@ export function Privacy() {
       <h2>Ce que cinedex garde</h2>
       <p>
         Votre nom affiché, la partie publique de vos clés d'accès, vos visionnages, vos notes, vos catégories de
-        notation et vos critiques. Un cookie vous garde connecté. Ni adresse e-mail, ni vrai nom, ni date de naissance,
-        ni adresse IP, ni mesure d'audience.
+        notation, vos critiques et votre liste à voir. Un cookie vous garde connecté. Ni adresse e-mail, ni vrai nom, ni
+        date de naissance, ni adresse IP, ni mesure d'audience.
       </p>
       <h2>Qui le voit</h2>
       <p>
         Les membres connectés voient votre nom, votre journal, vos notes (avec le nom de vos catégories) et vos
-        critiques. La personne qui héberge cinedex a accès à la base de données, chez Cloudflare.
+        critiques. Votre liste à voir n'est montrée qu'à vous. La personne qui héberge cinedex a accès à la base de
+        données, chez Cloudflare.
       </p>
       <p>
         Les affiches sont chargées directement depuis TMDB, qui voit l'adresse IP de votre appareil. Le texte de vos
         recherches, et les titres d'un import Letterboxd, lui sont transmis sans votre nom. Du .zip, votre appareil ne
-        lit que diary.csv, reviews.csv, ratings.csv et watched.csv. Du fichier importé, cinedex ne reçoit que les
-        titres, les années, les dates, les notes et les critiques, et n'en garde pas de copie.
+        lit que diary.csv, reviews.csv, ratings.csv, watched.csv et watchlist.csv. Du fichier importé, cinedex ne reçoit
+        que les titres, les années, les dates, les notes et les critiques, et n'en garde pas de copie.
       </p>
       <h2>Vos droits</h2>
       <p>
