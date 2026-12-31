@@ -1,5 +1,5 @@
 import type { APIResponse, Page, Response } from '@playwright/test';
-import { download, openMyData } from './account';
+import { download, openAccount, openMyData } from './account';
 import { entries, lighthouse, logViewing, openViewing, popular } from './films';
 import { diaryCsv, importFile } from './import';
 import { createInvitation, join, ownerInvitationLink } from './members';
@@ -193,6 +193,7 @@ test('Passkeys, copying a link, the data download and installing still work', as
   expect((await download(page)).name).toMatch(/\.json$/);
 
   await page.goto('/diary');
+  await openAccount(page);
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
   await page.getByRole('button', { name: "Me connecter avec ma clé d'accès" }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
