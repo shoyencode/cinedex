@@ -35,7 +35,7 @@ async function picture(page: Page, address: string) {
   expect(response.ok(), address).toBe(true);
   const type = response.headers()['content-type'] ?? '';
   expect(type, address).toMatch(/^image\//);
-  const data = `data:${type};base64,${(await response.body()).toString('base64')}`;
+  // Loaded from its own address: the page accepts images from nowhere else.
   const drawn = await page.evaluate(async (source) => {
     const image = new Image();
     image.src = source;
@@ -60,7 +60,7 @@ async function picture(page: Page, address: string) {
       }
     }
     return { width, height, inside: [...inside], outside: [...outside] };
-  }, data);
+  }, address);
   return { type, ...drawn };
 }
 
