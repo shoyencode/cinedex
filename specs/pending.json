@@ -1,8 +1,1 @@
-[
-  "Every screen and file comes with the security headers",
-  "Every answer of the API comes with the security headers, refusals included",
-  "The page only accepts what comes from the application, and posters from TMDB",
-  "The browser refuses nothing on the screens of a member",
-  "A poster from TMDB shows",
-  "Passkeys, copying a link, the data download and installing still work"
-]
+[]

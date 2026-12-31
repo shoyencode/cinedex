@@ -104,5 +104,9 @@ export async function respond(request: Request, env: Env, now = Date.now()): Pro
     }
   }
   response.headers.set('cache-control', 'no-store');
+  // Those of the static files are in public/_headers, which does not cover what the Worker answers.
+  response.headers.set('x-content-type-options', 'nosniff');
+  response.headers.set('referrer-policy', 'same-origin');
+  response.headers.set('strict-transport-security', 'max-age=31536000');
   return response;
 }
