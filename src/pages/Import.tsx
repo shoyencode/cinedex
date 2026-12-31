@@ -187,7 +187,11 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
           </ul>
         </>
       )}
-      {finished && progress.toSee > 0 && <a href="/watchlist">Voir mes films à voir</a>}
+      {finished && progress.toSee > 0 && (
+        <p>
+          <a href="/watchlist">Voir mes films à voir</a>
+        </p>
+      )}
       {finished && (
         <a className="action" href="/diary">
           Voir mon journal
