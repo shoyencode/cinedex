@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { post, sentence, sessionIsStale } from '../api';
-import { nextChunk, type Row, readExport } from '../letterboxd';
+import { nextChunk, type Row, readArchive, readExport } from '../letterboxd';
+import { ZipError } from '../zip';
 
 type Answer = { processed: number; refused: number[]; retryAfter?: number };
 
@@ -11,12 +12,20 @@ type Progress = { done: number; total: number; refused: Row[]; waiting: boolean 
 const patience = 5;
 
 const unreadable =
-  "Ce fichier n'a pas pu être lu. Décompressez le fichier .zip de Letterboxd, puis choisissez diary.csv ou reviews.csv.";
+  "Ce fichier n'a pas pu être lu. Choisissez le .zip tel que Letterboxd le donne, ou son fichier diary.csv ou reviews.csv.";
+const empty =
+  "Ce .zip ne contient ni diary.csv ni reviews.csv. Choisissez le .zip tel que Letterboxd le donne : rien n'a été ajouté.";
+const refusedZip = {
+  damaged: "Ce fichier .zip est abîmé : rien n'a été ajouté. Téléchargez-le à nouveau sur Letterboxd.",
+  files: "Ce .zip contient trop de fichiers pour un export de Letterboxd : rien n'a été ajouté.",
+  size: "Ce .zip est trop gros pour un export de Letterboxd : rien n'a été ajouté.",
+};
 const again = "Relancez l'import du même fichier : rien ne sera ajouté deux fois.";
 
 export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
   const [progress, setProgress] = useState<Progress>();
   const [running, setRunning] = useState(false);
+  const [zipped, setZipped] = useState(false);
   const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const left = useRef(false);
@@ -58,11 +67,15 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
     setError('');
     setProgress(undefined);
     try {
-      const rows = readExport(await chosen.text().catch(() => ''));
+      const zip = /\.zip$/i.test(chosen.name);
+      setZipped(zip);
+      // Everything is read before anything is sent.
+      const rows = zip ? await readArchive(chosen) : readExport(await chosen.text().catch(() => ''));
       if (rows) await send(rows);
-      else setError(unreadable);
+      else setError(zip ? empty : unreadable);
     } catch (failure) {
-      if (sessionIsStale(failure)) onSessionChanged();
+      if (failure instanceof ZipError) setError(refusedZip[failure.reason]);
+      else if (sessionIsStale(failure)) onSessionChanged();
       else if (failure instanceof Error && failure.message === 'busy') {
         setError(`TMDB reçoit trop de demandes. Attendez une minute. ${again}`);
       } else setError(`L'import s'est arrêté. ${sentence(failure)} ${again}`);
@@ -85,20 +98,20 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       <h1>Importer depuis Letterboxd</h1>
       <ol>
         <li>Sur letterboxd.com, ouvrez « Settings », puis « Data », et choisissez « Export your data ».</li>
-        <li>Décompressez le fichier .zip téléchargé.</li>
         <li>
-          Choisissez ici <b>diary.csv</b>, puis <b>reviews.csv</b> pour ajouter vos critiques. Prenez ceux de la racine,
-          pas ceux des dossiers «&nbsp;deleted&nbsp;» ou «&nbsp;orphaned&nbsp;».
+          Choisissez ici le fichier .zip téléchargé, tel quel : pas besoin de le décompresser. Ou seulement son fichier{' '}
+          <b>diary.csv</b> ou <b>reviews.csv</b>.
         </li>
       </ol>
       <p className="muted">
         Le fichier est lu sur votre appareil. Seuls le titre, l'année, la date de visionnage, la note et la critique
-        sont envoyés. Importer deux fois n'ajoute rien en double.
+        sont envoyés. Les dossiers «&nbsp;deleted&nbsp;» et «&nbsp;orphaned&nbsp;» du .zip ne sont pas importés.
+        Importer deux fois n'ajoute rien en double.
       </p>
       <form onSubmit={submit}>
         <label>
-          Fichier diary.csv ou reviews.csv
-          <input ref={file} type="file" accept=".csv,text/csv" required />
+          Fichier diary.csv ou reviews.csv, ou le .zip de Letterboxd
+          <input ref={file} type="file" accept=".csv,text/csv,.zip,application/zip" required />
         </label>
         <button type="submit" disabled={running}>
           Importer
@@ -109,6 +122,12 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       )}
       <p role="status">{status}</p>
       {error && <p role="alert">{error}</p>}
+      {finished && zipped && (
+        <p>
+          Pas encore importés : les films notés ou vus sans date et votre liste à voir. Ni les j’aime, les listes et les
+          commentaires.
+        </p>
+      )}
       {finished && progress.refused.length > 0 && (
         <>
           <h2 id="refused">Lignes non importées</h2>

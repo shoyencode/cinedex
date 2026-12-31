@@ -1,12 +1,1 @@
-[
-  "The field takes the .zip of Letterboxd, and the screen says it needs no unpacking",
-  "A .zip adds the viewings of diary.csv with the reviews of reviews.csv, once",
-  "A .zip with only one of diary.csv and reviews.csv is imported",
-  "A diary.csv or reviews.csv under deleted or orphaned is never imported, nor a list",
-  "A viewing of a .zip that cannot be imported is listed once",
-  "Of a .zip, only the columns needed are sent, and nothing of the profile",
-  "After a .zip, the screen says what was left out",
-  "A damaged .zip is refused and adds nothing",
-  "A .zip without diary.csv or reviews.csv at its root is refused",
-  "A .zip with too many files, or too large once unpacked, is refused"
-]
+[]
