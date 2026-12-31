@@ -183,8 +183,10 @@ test('A member can never read or change the films to see of another', async ({ p
   expect(reads.length, 'what the screen reads').toBeGreaterThan(0);
   const addresses = [...reads];
 
-  // What would remove the film is kept from the server, to be sent by somebody else.
-  await page.route('**/api/**', (route) => (route.request().method() === 'GET' ? route.continue() : route.abort()));
+  // What would remove the film never reaches the server: somebody else sends it below.
+  await page.route('**/api/**', (route) =>
+    route.request().method() === 'GET' ? route.continue() : route.fulfill({ json: {} }),
+  );
   const sending = page.waitForRequest((sent) => sent.url().includes('/api/') && sent.method() !== 'GET');
   page.once('dialog', (dialog) => dialog.accept());
   await removeButton(page, midnight).click();
