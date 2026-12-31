@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { categoryKey } from '../../worker/category-rules';
 import { ApiError, post, sentence, sessionIsStale } from '../api';
 import { type Genre, genreNames } from '../genre-names';
@@ -46,6 +46,7 @@ function Choice({ shared, genres, used, onSessionChanged }: ChoiceProps) {
   const [left, setLeft] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const id = useId();
   const there = (category: Shared) => used.includes(categoryKey(category.name));
   const chosen = shared.filter((category) => !there(category) && !left.includes(category.name));
 
@@ -68,12 +69,14 @@ function Choice({ shared, genres, used, onSessionChanged }: ChoiceProps) {
     <form className="stack" onSubmit={add}>
       <p className="muted">Chaque catégorie ajoutée devient la vôtre : vous pourrez la modifier ou la supprimer.</p>
       <ul className="categories" aria-label="Catégories partagées">
-        {shared.map((category) => (
+        {shared.map((category, place) => (
           <li key={category.name}>
             <label className="choice">
               <input
                 type="checkbox"
                 disabled={there(category)}
+                // The genres, and why a box cannot be ticked, are read with it.
+                aria-describedby={`${id}-${place}`}
                 checked={!there(category) && !left.includes(category.name)}
                 onChange={(event) =>
                   setLeft((all) =>
@@ -83,8 +86,10 @@ function Choice({ shared, genres, used, onSessionChanged }: ChoiceProps) {
               />
               {category.name}
             </label>
-            <p className="muted">{genreNames(genres, category.genres)}</p>
-            {there(category) && <p>Déjà dans vos catégories</p>}
+            <div id={`${id}-${place}`}>
+              <p className="muted">{genreNames(genres, category.genres)}</p>
+              {there(category) && <p>Déjà dans vos catégories</p>}
+            </div>
           </li>
         ))}
       </ul>
