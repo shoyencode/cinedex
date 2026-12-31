@@ -64,9 +64,11 @@ test('Every screen and file comes with the security headers', async ({ page }) =
   }
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
+  // The picture of the home screen is asked for after the page has loaded: wait until every kind has arrived.
+  await expect
+    .poll(() => files.map((answer) => answer.request().resourceType()))
+    .toEqual(expect.arrayContaining(['document', 'script', 'stylesheet', 'font', 'image']));
   for (const answer of files) expectSafe(answer);
-  const kinds = new Set(files.map((answer) => answer.request().resourceType()));
-  expect([...kinds]).toEqual(expect.arrayContaining(['document', 'script', 'stylesheet', 'font', 'image']));
   for (const file of ['/icon.svg', '/tmdb-logo.svg', '/manifest.webmanifest']) {
     expectSafe(await page.request.get(file));
   }
