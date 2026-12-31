@@ -103,7 +103,8 @@ export async function filmFromTmdb(env: Env, tmdbId: number): Promise<TmdbFilm> 
 /** Where the browser loads a poster from. It is never copied or stored here. */
 export function posterAddress(path: string | null) {
   if (!path) return null;
-  return path.startsWith('data:') ? path : `https://image.tmdb.org/t/p/w342${path}`;
+  // The invented films of mode "dev" bring their own.
+  return path.startsWith('/fixture-posters/') ? path : `https://image.tmdb.org/t/p/w342${path}`;
 }
 
 /** A film as the interface shows it. */
