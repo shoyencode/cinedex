@@ -42,15 +42,20 @@ export function Navigation({ path }: { path: string }) {
           <Icon d={people} />
           Membres
         </a>
+        {/* On a phone, the round button of the diary and of the members leads there instead. */}
+        <a href="/account" className="account-entry" aria-current={current('/account')}>
+          <Icon d={person} />
+          Mon compte
+        </a>
       </nav>
     </header>
   );
 }
 
-/** Jumps to the account, which sits at the bottom of the diary on a phone. */
-export function AccountButton({ path }: { path: string }) {
+/** The way to the account on a phone, whose bar has no room for it. */
+export function AccountButton() {
   return (
-    <a className="account-button" href={path === '/diary' ? '#account' : '/diary#account'}>
+    <a className="account-button" href="/account">
       <span className="sr">Mon compte</span>
       <Icon d={person} />
     </a>

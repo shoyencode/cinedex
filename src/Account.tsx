@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { type Member, post, sentence, sessionIsStale } from './api';
 import { CopyLink } from './CopyLink';
 
-type Props = { member: Member; path: string; onSignedOut: () => void; onSessionChanged: () => void };
+type Props = { member: Member; onSignedOut: () => void; onSessionChanged: () => void };
 
-/** Who is signed in, what only concerns their account, and the way out. */
-export function Account({ member, path, onSignedOut, onSessionChanged }: Props) {
+/** The screen of one's account: who is signed in, what only concerns them, and the way out. */
+export function Account({ member, onSignedOut, onSessionChanged }: Props) {
   const [link, setLink] = useState('');
   const [error, setError] = useState('');
 
@@ -31,7 +31,9 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
     });
 
   return (
-    <section className="account" id="account" aria-label="Mon compte" tabIndex={-1}>
+    <div className="account">
+      <h1>Mon compte</h1>
+      <p>{member.name}</p>
       {member.role === 'owner' && (
         <section>
           <h2>Inviter un ami</h2>
@@ -42,29 +44,16 @@ export function Account({ member, path, onSignedOut, onSessionChanged }: Props) 
           {link && <CopyLink key={link} link={link} label="Lien d'invitation" />}
         </section>
       )}
-      <a href="/categories" aria-current={path === '/categories' ? 'page' : undefined}>
-        Mes catégories
-      </a>
-      <a href="/devices" aria-current={path === '/devices' ? 'page' : undefined}>
-        Mes appareils
-      </a>
-      <a href="/import" aria-current={path === '/import' ? 'page' : undefined}>
-        Importer depuis Letterboxd
-      </a>
-      <a href="/data" aria-current={path === '/data' ? 'page' : undefined}>
-        Mes données
-      </a>
-      <a href="/privacy" aria-current={path === '/privacy' ? 'page' : undefined}>
-        Confidentialité
-      </a>
-      <a href="/about" aria-current={path === '/about' ? 'page' : undefined}>
-        À propos
-      </a>
-      <p>{member.name}</p>
+      <a href="/categories">Mes catégories</a>
+      <a href="/devices">Mes appareils</a>
+      <a href="/import">Importer depuis Letterboxd</a>
+      <a href="/data">Mes données</a>
+      <a href="/privacy">Confidentialité</a>
+      <a href="/about">À propos</a>
       <button type="button" className="secondary" onClick={signOut}>
         Se déconnecter
       </button>
       {error && <p role="alert">{error}</p>}
-    </section>
+    </div>
   );
 }

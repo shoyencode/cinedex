@@ -83,7 +83,6 @@
   --bar: 5.25rem;
   --rail: 16.5rem;
   /* On a large screen: the name and the four screens, at the top of the left column. */
-  --rail-head: 21.25rem;
   --column: 44rem;
   --thumbnail: 6rem;
   --shadow: 0 1.25rem 3.125rem rgb(0 0 0 / 60%);
@@ -420,7 +419,7 @@ main:focus {
   outline-offset: 3px;
 }
 
-/* A signed-in screen: the screen, then the account, then the bar held at the bottom of a phone. */
+/* A signed-in screen: the screen, then the bar held at the bottom of a phone. */
 .shell {
   padding-bottom: var(--bar);
 }
@@ -515,43 +514,64 @@ main:focus {
   padding-right: calc(var(--round) + var(--space));
 }
 
-.account {
+.bar a.account-entry {
   display: none;
-  flex-direction: column;
-  gap: var(--space);
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 0 var(--margin) var(--margin);
 }
 
-.on-diary .account {
+.account {
   display: flex;
+  flex-direction: column;
+}
+
+/* A name may be long and have no space: it must not run over the screen. */
+.account > p:not([role]) {
+  margin: 0 0 var(--space);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .account section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  margin-bottom: var(--space);
   padding: var(--space);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
 
-/* A name may be long and have no space: it must not run over the screen beside it. */
-.account > p {
+.account section > * {
   margin: 0;
-  overflow-wrap: anywhere;
 }
 
-.account > a[aria-current] {
-  font-weight: 600;
-  text-decoration: underline 3px var(--accent);
+.account section > p {
+  color: var(--muted);
+}
+
+/* The link and its button as wide as the button above them. */
+.account .stack {
+  max-width: none;
 }
 
 .account > a {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
   min-height: var(--button);
   border-bottom: 1px solid var(--line);
   color: var(--text);
   text-decoration: none;
+}
+
+.account > a::after {
+  /* A sign for the eye only. */
+  content: "›" / "";
+  color: var(--muted);
+}
+
+.account > button {
+  margin-top: var(--space);
 }
 
 .muted {
@@ -981,13 +1001,12 @@ label.choice {
   .shell {
     display: grid;
     grid-template-columns: var(--rail) minmax(0, 1fr);
-    grid-template-rows: var(--rail-head) 1fr;
     min-height: 100vh;
     padding-bottom: 0;
   }
 
   .shell main {
-    grid-area: 1 / 2 / 3 / 3;
+    grid-area: 1 / 2;
     box-sizing: border-box;
     width: 100%;
     max-width: none;
@@ -997,10 +1016,9 @@ label.choice {
 
   .bar {
     position: static;
-    grid-area: 1 / 1 / 3 / 2;
+    grid-area: 1 / 1;
     align-self: start;
     box-sizing: border-box;
-    height: var(--rail-head);
     padding: var(--margin) var(--space) 0;
     border: 0;
   }
@@ -1043,32 +1061,8 @@ label.choice {
     display: inline;
   }
 
-  .shell .account {
+  .bar a.account-entry {
     display: flex;
-    grid-area: 2 / 1;
-    box-sizing: border-box;
-    align-self: end;
-    margin: 0;
-    padding: var(--space);
-  }
-
-  /* The drawing keeps only the button of the invitation here. */
-  .account section {
-    padding: 0;
-    background: none;
-  }
-
-  .account h2,
-  .account section > p {
-    display: none;
-  }
-
-  .account section > button {
-    width: 100%;
-    min-height: var(--target);
-    border-color: var(--border);
-    background: transparent;
-    color: var(--text);
   }
 
   .account-button {
@@ -1157,7 +1151,7 @@ label.choice {
   }
 }
 
-/* A large screen with enough height: the menu, the account and the search field stay while the screen scrolls. */
+/* A large screen with enough height: the menu and the search field stay while the screen scrolls. */
 @media (min-width: 60rem) and (min-height: 30rem) {
   html:has(.search-top) {
     scroll-padding-top: 12rem;
@@ -1166,19 +1160,6 @@ label.choice {
   .bar {
     position: sticky;
     top: 0;
-  }
-
-  /* Under the menu, down to the bottom of the window: in a short window, the account scrolls on its own. */
-  .shell .account {
-    position: sticky;
-    top: var(--rail-head);
-    align-self: start;
-    height: calc(100dvh - var(--rail-head));
-    overflow-y: auto;
-  }
-
-  .account > :first-child {
-    margin-top: auto;
   }
 
   .search-top {
