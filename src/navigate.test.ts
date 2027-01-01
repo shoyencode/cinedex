@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { followLinks, screenKey, watchAddress } from './navigate';
+import { afterEach, expect, test, vi } from 'vitest';
+import { followLinks, returnTo, screenKey, watchAddress } from './navigate';
 
 test('another invitation link pasted in the same tab starts the form afresh', () => {
   const tab = new EventTarget();
@@ -21,7 +21,8 @@ function click(href: string, more: Partial<MouseEvent> = {}, attributes: string[
   const tab = Object.assign(new EventTarget(), {
     location: new URL('https://cinedex.test/diary'),
     history: {
-      pushState: (_: unknown, __: string, to?: string | URL | null) => moves.push(`push ${to}`),
+      pushState: ({ from }: { from: string }, _: string, to?: string | URL | null) =>
+        moves.push(`push ${to} from ${from}`),
     },
     scrollTo: () => {},
   });
@@ -38,7 +39,7 @@ function click(href: string, more: Partial<MouseEvent> = {}, attributes: string[
 }
 
 test('a link of the application changes the screen without loading the page again', () => {
-  expect(click('/members')).toEqual({ taken: true, moves: ['push https://cinedex.test/members'] });
+  expect(click('/members')).toEqual({ taken: true, moves: ['push https://cinedex.test/members from /diary'] });
   expect(click('/diary')).toEqual({ taken: true, moves: [] });
 });
 
@@ -49,4 +50,24 @@ test('the browser keeps the other links', () => {
   expect(click('/members', { ctrlKey: true }).taken).toBe(false);
   expect(click('/members', { button: 1 }).taken).toBe(false);
   expect(click('/members', {}, ['target']).taken).toBe(false);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('a form goes back to the screen that opened it, and otherwise gives it its place', () => {
+  const moves: string[] = [];
+  const open = (state: unknown) =>
+    vi.stubGlobal('history', {
+      state,
+      back: () => moves.push('back'),
+      replaceState: (_: unknown, __: string, to: string) => moves.push(`replace ${to}`),
+    });
+  vi.stubGlobal('dispatchEvent', () => true);
+  vi.stubGlobal('PopStateEvent', Event);
+  open({ from: '/films/1' });
+  returnTo('/films/1');
+  returnTo('/diary');
+  open(null);
+  returnTo('/films/1');
+  expect(moves).toEqual(['back', 'replace /diary', 'replace /films/1']);
 });
