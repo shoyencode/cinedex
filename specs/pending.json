@@ -1,1 +1,13 @@
-[]
+[
+  "A film of the search or of the popular films opens its page, and the way back finds the list",
+  "The page of a film gives its overall rating with its source, and the average of the members",
+  "The page of a film names the rarity of the card to earn",
+  "The page of a film lists its reviews, the latest first, with their author and note",
+  "On the page of a film, a test account sees only its own review, and nobody else sees it",
+  "After rating and reviewing a film, its page shows the card earned and the review",
+  "After saving, going back leads to the search and never to the form again",
+  "A review changed from the page of its film leads back to that page",
+  "A film without ratings or reviews says so on its page",
+  "The page of a film says when it is loading, when it could not load and when the film is unknown",
+  "The address of a film opens its page for a member, and nothing for a visitor"
+]

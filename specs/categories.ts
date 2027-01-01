@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { openAccount } from './account';
+import { saveToDiary } from './films';
 
 export const newForm = (page: Page) => page.getByRole('form', { name: 'Nouvelle catégorie' });
 export const editForm = (page: Page) => page.getByRole('form', { name: 'Modifier la catégorie' });
@@ -72,8 +73,4 @@ export async function expectAverage(page: Page, value: string) {
   await expect(average(page)).toHaveText(new RegExp(`Moyenne\\s*:\\s*${value} (/|sur) 5`));
 }
 
-/** Saves the viewing form and waits for the diary. */
-export async function save(page: Page) {
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
-}
+export const save = saveToDiary;
