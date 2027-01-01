@@ -58,9 +58,7 @@ test('Back from a film finds the search results again, even after choosing the c
   await expect(results(page)).toContainText([lighthouse]);
 
   await search.click();
-  await results(page)
-    .getByRole('link', { name: /Ajouter au journal/ })
-    .click();
+  await results(page).getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(lighthouse);
   await page.goBack();
   await expect(results(page)).toContainText([lighthouse]);

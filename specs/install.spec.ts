@@ -123,13 +123,10 @@ test('Every screen of a member has a link that leads elsewhere', async ({ page }
   await page.getByLabel('Titre du film').fill(lighthouse);
   await page.getByLabel('Titre du film').press('Enter');
   // Among the results only: other lists of films may be on this screen.
-  const add = await results(page)
-    .getByRole('link', { name: /Ajouter au journal/ })
-    .first()
-    .getAttribute('href');
+  const film = await results(page).getByRole('link').first().getAttribute('href');
 
   const screens = ['/diary', '/search', '/members', '/about', '/devices', '/data', '/privacy', '/join#dev-member'];
-  for (const screen of [...screens, edit, profile, add]) {
+  for (const screen of [...screens, edit, profile, film]) {
     await page.goto(screen ?? '');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const elsewhere = `a[href^="/"]:not([href="${new URL(page.url()).pathname}"]):visible`;
