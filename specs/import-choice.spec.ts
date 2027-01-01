@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { entries, openViewing } from './films';
+import { entries } from './films';
 import { csv, diaryCsv, done, fileField, notImported, openDiary, openImport, type Row } from './import';
 import { type Film, tmdbServer } from './import-server';
 import { join } from './members';
@@ -116,8 +116,7 @@ test('A film left out because several answer can be chosen, with its date, note 
   await expect(entries(page)).toContainText('Port jumeau');
   await expect(entries(page)).toContainText(/12 mars 2026|12\/03\/2026/);
   await expect(entries(page)).toContainText('Seen by the sea.');
-  await openViewing(page, 'Port jumeau');
-  await expect(page.getByRole('radio', { name: /^4 / })).toBeChecked();
+  await expect(entries(page)).toContainText(/4 (\/|sur) 5/);
 });
 
 test('A film chosen twice by hand adds nothing twice', async ({ page }) => {
