@@ -5,6 +5,10 @@ import { Stars } from './StarRating';
 
 const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
 
+/** When a film was seen, as the diary says it. */
+export const seen = ({ watchedOn }: Entry) =>
+  watchedOn ? `Vu le ${day.format(new Date(watchedOn))}` : 'Date inconnue';
+
 /** The viewings of a diary. `actions` gives what its author can do with each one. */
 export function Entries({ entries, actions }: { entries: Entry[]; actions?: (entry: Entry) => ReactNode }) {
   return (
@@ -14,7 +18,7 @@ export function Entries({ entries, actions }: { entries: Entry[]; actions?: (ent
           <Poster address={entry.film.poster} />
           <div>
             <h2>{entry.film.title}</h2>
-            <p>{entry.watchedOn ? `Vu le ${day.format(new Date(entry.watchedOn))}` : 'Date inconnue'}</p>
+            <p>{seen(entry)}</p>
             <p>
               {entry.rating !== null && <Stars value={entry.rating} />}{' '}
               {entry.rating === null ? 'Sans note' : `${entry.rating.toLocaleString('fr-FR')} / 5`}
