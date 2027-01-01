@@ -34,6 +34,16 @@ const items = (page: Page) => page.getByRole('list', { name: title }).getByRole(
 const item = (page: Page, name: string) => items(page).filter({ hasText: name });
 const removeButton = (page: Page, name: string) => item(page, name).getByRole('button', { name: /Retirer|Supprimer/ });
 
+/** Everything the server of a test keeps, table by table. */
+async function stored(server: Awaited<ReturnType<typeof tmdbServer>>) {
+  const tables = await server.rows(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'",
+  );
+  const kept: unknown[] = [];
+  for (const { name } of tables) kept.push(await server.rows(`SELECT * FROM ${String(name)}`));
+  return JSON.stringify(kept);
+}
+
 /** From any signed-in screen: follows « Mon compte » to the watchlist. */
 async function openWatchlist(page: Page) {
   await page.goto('/diary');
@@ -118,6 +128,27 @@ test('A long watchlist is added in full, even when TMDB asks to wait', async ({ 
   expect(Math.max(...server.perRequest())).toBeLessThanOrEqual(50);
   await openWatchlist(page);
   await expect(items(page)).toHaveCount(40);
+});
+
+test('The date of a row of the watchlist is neither sent nor kept', async ({ page }) => {
+  const server = await tmdbServer([{ title: 'Invented Reel', year: 2001 }]);
+  await server.serve(page.context());
+  await join(page);
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/') && request.method() !== 'GET') sent.push(request.postData() ?? '');
+  });
+  const unused = { logged: '1999-09-09', uri: 'https://boxd.it/private-address' };
+  await importZip(page, exported([{ name: 'Invented Reel', year: 2001, ...unused }]));
+  await expectWatchlist(page, ['Invented Reel']);
+  await expect(main(page)).not.toContainText('1999');
+  expect(sent.join(), 'what was sent').toContain('Invented Reel');
+  const kept = await stored(server);
+  // The date as text, and as a number of milliseconds or of seconds.
+  for (const value of [unused.logged, unused.uri, String(Date.parse(unused.logged) / 1000)]) {
+    expect(sent.join(), 'what was sent').not.toContain(value);
+    expect(kept, 'what is stored').not.toContain(value);
+  }
 });
 
 test('A row of the watchlist never creates a viewing', async ({ page }) => {
@@ -235,13 +266,7 @@ test('Deleting the account removes the films to see', async ({ page }) => {
   const [member] = await server.rows('SELECT id FROM members');
   await openMyData(page);
   await deleteAccount(page);
-  const tables = await server.rows(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'",
-  );
-  for (const { name } of tables) {
-    const left = JSON.stringify(await server.rows(`SELECT * FROM ${String(name)}`));
-    expect(left, String(name)).not.toContain(String(member?.id));
-  }
+  expect(await stored(server)).not.toContain(String(member?.id));
 });
 
 test('The screen of the films to see is accessible, and says when it loads or fails', async ({ page }) => {

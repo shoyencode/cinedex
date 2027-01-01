@@ -2,6 +2,7 @@
   "A .zip adds the films of its watchlist.csv, once, and never those of deleted or orphaned",
   "A film of the watchlist that matches nothing, or several, or has no year, is listed",
   "A long watchlist is added in full, even when TMDB asks to wait",
+  "The date of a row of the watchlist is neither sent nor kept",
   "A row of the watchlist never creates a viewing",
   "« Mon compte » leads to the films to see, with poster, title and year, in a steady order",
   "A member removes a film to see, and the screen says that an import can bring it back",
