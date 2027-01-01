@@ -27,10 +27,16 @@ export function ChooseFilm({
   const [error, setError] = useState('');
   const [added, setAdded] = useState<Film>();
   const result = useRef<HTMLParagraphElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
   // The button that was pressed is gone: the focus goes to what it did.
   useEffect(() => {
     if (added) result.current?.focus();
   }, [added]);
+  useEffect(() => {
+    if (!open && closed.current) opener.current?.focus();
+    closed.current = false;
+  }, [open]);
 
   async function ask(status: string, work: () => Promise<void>) {
     if (busy) return;
@@ -49,7 +55,9 @@ export function ChooseFilm({
     if (!title) return;
     return ask('Recherche…', async () => {
       setFilms(undefined);
-      setFilms((await post<{ films: Film[] }>('/api/search', { query: title })).films);
+      // The films of the year of the row come first.
+      const year = /^\d{4}$/.test(row.year) ? row.year : undefined;
+      setFilms((await post<{ films: Film[] }>('/api/search', { query: title, year })).films);
     });
   }
 
@@ -85,6 +93,7 @@ export function ChooseFilm({
   if (!open) {
     return (
       <button
+        ref={opener}
         type="button"
         className="secondary"
         aria-label={`Choisir le film pour ${which}`}
@@ -133,7 +142,10 @@ export function ChooseFilm({
         type="button"
         className="secondary"
         aria-label={`Aucun de ceux-là pour ${which}`}
-        onClick={() => setOpen(false)}
+        onClick={() => {
+          closed.current = true;
+          setOpen(false);
+        }}
       >
         Aucun de ceux-là
       </button>

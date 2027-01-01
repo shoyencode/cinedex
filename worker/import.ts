@@ -66,7 +66,7 @@ type Reason = 'none' | 'several' | 'series' | 'values' | 'review';
 const known = 100;
 const clear = 50;
 // How far TMDB may date a film after the file, and how many films of each such year have their releases looked up.
-const yearsLater = 2;
+export const yearsLater = 2;
 const pagesPerYear = 3;
 const votes = (film: TmdbFilm) => film.voteCount ?? 0;
 

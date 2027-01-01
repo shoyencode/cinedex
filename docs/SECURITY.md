@@ -21,7 +21,7 @@ To update before adding any data or access.
 | Hash of a used `OWNER_CODE` | The code never works twice | D1 `invitations` | The application only | Forever; linked to no person |
 
 
-Film search stores nothing. The text of a search goes by POST to our server, which sends it to TMDB without saying who asks. Posters are loaded by the browser from `image.tmdb.org`, so TMDB sees the IP address of the member. The token `TMDB_API_READ_TOKEN` is a secret of the Cloudflare dashboard: it stays on the server, and never appears in a log or an error.
+Film search stores nothing. The text of a search goes by POST to our server, which sends it to TMDB without saying who asks, with the year of the row when a member chooses by hand the film an import left out. Posters are loaded by the browser from `image.tmdb.org`, so TMDB sees the IP address of the member. The token `TMDB_API_READ_TOKEN` is a secret of the Cloudflare dashboard: it stays on the server, and never appears in a log or an error.
 
 - Every answer tells the browser to refuse other sites' code (only posters come from elsewhere), being framed, guessed file types, sending the address to other sites, and coming back without HTTPS (`public/_headers` for the files, `worker/api.ts` for `/api/`).
 - Every input is checked in `worker/`, even if the interface already checks it.
