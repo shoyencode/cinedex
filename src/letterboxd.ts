@@ -111,7 +111,7 @@ export async function readArchive(zip: Blob) {
   };
 }
 
-// The server takes 16 rows at most: each may cost 3 of the 50 calls to TMDB that one request can make.
+// The server takes 16 rows at most, and deals with fewer when they cost too many calls to TMDB.
 const rowsPerRequest = 16;
 const charactersPerRequest = 18_000;
 
