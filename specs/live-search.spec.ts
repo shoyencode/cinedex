@@ -1,5 +1,5 @@
 import type { Page, Request } from '@playwright/test';
-import { entries, fillViewing, lighthouse, midnight, popular, results } from './films';
+import { entries, fillViewing, lighthouse, midnight, openForm, popular, results, saveToDiary } from './films';
 import { join } from './members';
 import { checkAccessibility, expect, test } from './support';
 
@@ -126,13 +126,10 @@ test('The popular films show before anything is typed, and again once the field 
 
 test('A popular film can be added to the diary', async ({ page }) => {
   await openSearch(page);
-  await popular(page)
-    .filter({ hasText: lighthouse })
-    .getByRole('link', { name: /Ajouter au journal/ })
-    .click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(lighthouse);
+  await popular(page).filter({ hasText: lighthouse }).getByRole('link').click();
+  await openForm(page, lighthouse);
   await fillViewing(page, { date: '2026-03-12', rating: '4' });
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await saveToDiary(page);
   await expect(entries(page).filter({ hasText: lighthouse })).toBeVisible();
 });
 
@@ -234,10 +231,7 @@ test('A screen reader is told how many films were found, not once per letter', a
 test('Back from a film, the typed title and its results are there again', async ({ page }) => {
   await openSearch(page);
   await type(page, 'phare');
-  await results(page)
-    .filter({ hasText: lighthouse })
-    .getByRole('link', { name: /Ajouter au journal/ })
-    .click();
+  await results(page).filter({ hasText: lighthouse }).getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(lighthouse);
   await page.goBack();
   await expect(field(page)).toHaveValue('phare');

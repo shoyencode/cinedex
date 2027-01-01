@@ -1,11 +1,17 @@
 import type { Page } from '@playwright/test';
+import { lighthouse } from './films';
 import { join } from './members';
 import { expect, test } from './support';
 
 const widths = [1280, 1900];
 
-/** More films than a window can show, so the page has to scroll. */
-const films = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, title: `Film ${i + 1}`, year: 2000, poster: null }));
+/** More films than a window can show, so the page has to scroll. The 31st has the id of one that can be opened. */
+const films = Array.from({ length: 40 }, (_, i) => ({
+  id: i === 30 ? 900001 : i + 1,
+  title: `Film ${i + 1}`,
+  year: 2000,
+  poster: null,
+}));
 
 async function searchManyFilms(page: Page) {
   await page.route('**/api/search', (route) => route.fulfill({ json: { films } }));
@@ -83,7 +89,6 @@ test('On a large screen, the menu stays in view while a long diary scrolls', asy
 test('Back from a film, the found films are scrolled where they were', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });
   await join(page);
-  await page.route('**/api/films/*', (route) => route.fulfill({ json: { film: films[30] } }));
   await searchManyFilms(page);
   const film = page.getByRole('link', { name: 'Film 31 ' });
   await film.scrollIntoViewIfNeeded();
@@ -91,7 +96,7 @@ test('Back from a film, the found films are scrolled where they were', async ({ 
   expect(before).toBeGreaterThan(560);
 
   await film.click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Film 31');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(lighthouse);
   await page.goBack();
   await expect(film).toBeInViewport();
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(2);

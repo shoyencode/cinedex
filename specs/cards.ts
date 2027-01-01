@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { entries, openNewViewing } from './films';
+import { entries, openNewViewing, saveToDiary } from './films';
 import { schema } from './private-server';
 import { expect } from './support';
 
@@ -21,7 +21,7 @@ export async function openCards(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes cartes');
 }
 
-/** Adds a viewing with a note, a review, both or neither, and waits for the diary. */
+/** Adds a viewing with a note, a review, both or neither, and shows the diary. */
 export async function addViewing(page: Page, title: string, { note, review }: { note?: string; review?: string }) {
   await openNewViewing(page, title);
   await page.getByLabel('Date de visionnage').fill('2026-03-12');
@@ -39,10 +39,7 @@ export async function editViewing(page: Page, text: string) {
   await expect(page.getByLabel('Critique')).toBeVisible();
 }
 
-export async function save(page: Page) {
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
-}
+export const save = saveToDiary;
 
 /**
  * The daily task of the built application, on an empty database of its own with the migrations applied. It is only

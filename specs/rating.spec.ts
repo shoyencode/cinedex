@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { entries, lighthouse, logViewing, openNewViewing, openViewing } from './films';
+import { entries, lighthouse, logViewing, openNewViewing, openViewing, saveToDiary, showDiary } from './films';
 import { join } from './members';
 import { checkAccessibility, expect, test } from './support';
 
@@ -16,10 +16,7 @@ async function box(target: Locator) {
   return (await target.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
 }
 
-async function save(page: Page) {
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
-}
+const save = saveToDiary;
 
 test('A member sets every rating in half stars with two buttons large enough for a finger', async ({ page }) => {
   await join(page);
@@ -99,6 +96,7 @@ test('A member sets and saves a rating with the keyboard alone', async ({ page }
   await expectRating(page, '0,5 sur 5');
 
   await page.getByRole('button', { name: 'Enregistrer' }).press('Enter');
+  await showDiary(page);
   await expect(entries(page)).toContainText(['0,5 / 5']);
 });
 
