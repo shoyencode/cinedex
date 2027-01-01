@@ -31,17 +31,19 @@ test('the rating categories leave every existing row as it was', () => {
 
 test.each([
   ['0007_film_votes.sql', { vote_count: null }],
-  // The one rating already there is counted: 7 out of 10, by one member.
-  ['0009_film_average.sql', { vote_average: null, raters: 1, raters_average: 7 }],
+  // The ratings already there are counted, one voice for both of Camille, and none for the test account.
+  ['0009_film_average.sql', { vote_average: null, raters: 2, raters_average: 6.75 }],
 ])('%s leaves every existing film, rating and review as it was', (file, added) => {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   const before = files.indexOf(file);
   for (const earlier of files.slice(0, before)) db.exec(readFileSync(new URL(earlier, folder), 'utf8'));
-  db.exec(`INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'Camille', 'owner', 1);
+  db.exec(`INSERT INTO members (id, display_name, role, created_at, test_until) VALUES ('m', 'Camille', 'owner', 1, NULL),
+      ('n', 'Sacha', 'member', 1, NULL), ('t', 'Test 1', 'member', 1, 5);
     INSERT INTO films (tmdb_id, title, fetched_at) VALUES (900001, 'Film', 1);
     INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, source, created_at)
-      VALUES ('a', 'm', 900001, '2026-03-12', 7, 'app', 1);
+      VALUES ('a', 'm', 900001, '2026-03-12', 7, 'app', 1), ('b', 'm', 900001, NULL, 10, 'app', 1),
+        ('c', 'n', 900001, NULL, 5, 'app', 1), ('d', 't', 900001, NULL, 1, 'app', 1);
     INSERT INTO reviews VALUES ('a', 'Mine.', 1)`);
   const rows = () => ['diary_entries', 'reviews'].map((table) => db.prepare(`SELECT * FROM ${table}`).all());
   const films = db.prepare('SELECT * FROM films').all();
