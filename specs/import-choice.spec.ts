@@ -121,14 +121,16 @@ test('A film left out because several answer can be chosen, with its date, note 
 
 test('A film chosen twice by hand adds nothing twice', async ({ page }) => {
   const server = await joinWith(page, twins);
-  for (let time = 0; time < 2; time += 1) {
-    await importRows(page, [twin]);
+  // The second time, the file gives another note and another review: what is in the diary stays.
+  for (const row of [twin, { ...twin, rating: '2', review: 'Other words.' }]) {
+    await importRows(page, [row]);
     await openChoice(page, 'Twin Harbour');
     await found(page, 'Twin Harbour').filter({ hasText: 'Port jumeau' }).click();
     await expect(left(page, 'Twin Harbour')).toContainText('Ajouté');
   }
-  expect(await server.rows('SELECT film_id FROM diary_entries')).toHaveLength(1);
-  expect(await server.rows('SELECT body FROM reviews')).toHaveLength(1);
+  // Notes are kept in half-stars.
+  expect(await server.rows('SELECT rating FROM diary_entries')).toEqual([{ rating: 8 }]);
+  expect(await server.rows('SELECT body FROM reviews')).toEqual([{ body: 'Seen by the sea.' }]);
 });
 
 test('A film to see left out, even without a year, can be chosen for the watchlist', async ({ page }) => {
