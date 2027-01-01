@@ -3,8 +3,9 @@ import { post, sentence, sessionIsStale } from '../api';
 import { nextChunk, type Row, readArchive, readExport } from '../letterboxd';
 import { Poster } from '../Poster';
 import { ZipError } from '../zip';
+import { ChooseFilm } from './ChooseFilm';
 
-type Reason = 'none' | 'several' | 'values' | 'review';
+type Reason = 'none' | 'several' | 'series' | 'values' | 'review';
 type Film = { id: number; title: string; year: number | null; poster: string | null };
 type Answer = { processed: number; refused: number[]; reasons: Reason[]; chosen: Film[]; retryAfter?: number };
 
@@ -42,11 +43,18 @@ const refusedZip = {
 const reasons = {
   none: 'aucun film de ce titre et de cette année sur TMDB.',
   several: 'plusieurs films ont ce titre et cette année, et rien ne dit lequel vous avez vu.',
+  series: 'c’est une série, et cinedex ne garde que les films.',
   values: "l'année, la date, la note ou la critique manque ou n'est pas acceptée par le journal.",
   review: "sa critique sans date n'a pas pu être gardée.",
 };
+const severalToSee = 'plusieurs films ont ce titre et cette année, et rien ne dit lequel vous voulez voir.';
 const noTitle = "le titre ou l'année manque ou n'est pas accepté.";
+// What a film to see says differently.
+const toSeeReasons: Partial<Record<Reason, string>> = { values: noTitle, several: severalToSee };
 const noDiary = "Le .zip n'a pas de diary.csv : les films de ratings.csv et watched.csv ne sont pas importés.";
+/** Whether choosing the film by hand can settle a row: it has no film, or lacks the year that would name one. */
+const choosable = ({ row, reason }: Refused) =>
+  reason === 'none' || reason === 'several' || (reason === 'values' && !/^\d{4}$/.test(row.year));
 const again = "Relancez l'import du même fichier : rien ne sera ajouté deux fois.";
 
 export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
@@ -197,8 +205,8 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
         <>
           <h2 id="chosen">Films à vérifier</h2>
           <p className="muted">
-            D'autres films ont le même titre et la même année : le plus connu, de loin, a été choisi. Si ce n'est pas le
-            vôtre,
+            Le titre ou l'année ne désignaient pas un seul film avec certitude : voici celui qui a été choisi. Si ce
+            n'est pas le vôtre,
             {progress.chosen?.length ? ' supprimez-le de votre journal et ajoutez le bon à la main.' : ' retirez-le.'}
             {!!progress.chosen?.length && !!progress.chosenToSee?.length && (
               <> Un film de la liste à voir se retire de «&nbsp;Films à voir&nbsp;».</>
@@ -222,8 +230,8 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
           <h2 id="refused">Lignes non importées</h2>
           <p className="muted">
             {progress.missed.length
-              ? 'Ajoutez à la main ceux que vous avez vus, si besoin.'
-              : 'Ajoutez-les à la main si besoin.'}
+              ? 'Choisissez le film tant que cette page est ouverte, ou ajoutez à la main ceux que vous avez vus.'
+              : 'Choisissez le film tant que cette page est ouverte, ou ajoutez-les à la main si besoin.'}
           </p>
           <ul className="refused" aria-labelledby="refused">
             {[...progress.refused, ...progress.missed].map(({ row, reason }, index) => (
@@ -233,8 +241,11 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
                 <span>{row.year ? `${row.name} (${row.year})` : row.name}</span>
                 {index >= progress.refused.length && <span className="muted"> · liste à voir</span>}
                 <span className="muted">
-                  {` : ${index >= progress.refused.length && reason === 'values' ? noTitle : reasons[reason]}`}
+                  {` : ${(index >= progress.refused.length && toSeeReasons[reason]) || reasons[reason]}`}
                 </span>
+                {choosable({ row, reason }) && (
+                  <ChooseFilm row={row} toSee={index >= progress.refused.length} onSessionChanged={onSessionChanged} />
+                )}
               </li>
             ))}
           </ul>

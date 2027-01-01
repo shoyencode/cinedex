@@ -105,3 +105,17 @@ it("saves TMDB's average of a film to see, new or already there", async () => {
     { id: 2, votes: 60, average: 7.199 },
   ]);
 });
+
+it('says a series for a film to see that TMDB knows only as one', async () => {
+  const series = [{ name: 'Night Shift', first_air_date: '2001-08-27' }];
+  vi.stubGlobal('fetch', async (address: string) =>
+    Response.json({ results: new URL(address).pathname.endsWith('/search/tv') ? series : [] }),
+  );
+  const { d1, rows } = testDatabase();
+  const env = { DB: d1, TMDB_API_READ_TOKEN: 't' } as unknown as Env;
+
+  const answer = await importToSee(env, 'm', { rows: [{ name: 'Night Shift', year: '2001' }] }, now);
+
+  expect(answer).toMatchObject({ processed: 1, refused: [0], reasons: ['series'] });
+  expect(rows('SELECT film_id FROM watchlist')).toEqual([]);
+});
