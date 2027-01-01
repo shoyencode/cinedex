@@ -19,7 +19,7 @@ import type { Env } from './env';
 import { filmPage, reviewsOf } from './film-page';
 import { knownFilm, refreshOldest } from './films';
 import { importRows } from './import';
-import { members, profile } from './members';
+import { accept, ask, members, profile, remove } from './members';
 import { popularFilms, searchFilms } from './search';
 import { shown } from './tmdb';
 import { importToSee, toSee } from './watchlist';
@@ -46,6 +46,12 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
       return (member) => members(env, member.id);
     case 'GET members :id':
       return (member) => profile(env, id, member.id, now);
+    case 'POST friends :id':
+      return (member) => ask(env, member.id, id, now);
+    case 'POST friends :id accept':
+      return (member) => accept(env, member.id, id, now);
+    case 'POST friends :id delete':
+      return (member) => remove(env, member.id, id);
     case 'GET films :id':
       return async (member) => {
         const film = await knownFilm(env, Number(id), now);

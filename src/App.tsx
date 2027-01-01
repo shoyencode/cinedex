@@ -202,7 +202,7 @@ export function App() {
         {path === '/devices' && <Devices member={member} onSessionChanged={load} />}
         {path === '/watchlist' && <Watchlist onSessionChanged={load} />}
         {path === '/import' && <Import onSessionChanged={load} />}
-        {path === '/members' && <Members onSessionChanged={load} />}
+        {path === '/members' && <Members member={member} onSessionChanged={load} />}
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
         {filmId && !reviewing && <FilmPage key={path} filmId={filmId} saved={saved} onSessionChanged={load} />}
         {filmId && reviewing && <AddViewing key={path} filmId={filmId} onSaved={onSaved} onSessionChanged={load} />}
@@ -217,9 +217,17 @@ export function App() {
 
   if (failed || !member || registering) return <main tabIndex={-1}>{screen()}</main>;
   const accountButton = path === '/diary' || path === '/members';
-  const text = ['/account', '/about', '/categories', sharedPath, '/devices', '/import', '/data', '/privacy'].includes(
-    path,
-  );
+  const text = [
+    '/account',
+    '/about',
+    '/categories',
+    sharedPath,
+    '/devices',
+    '/import',
+    '/data',
+    '/privacy',
+    '/members',
+  ].includes(path);
   const classes = ['shell', accountButton && 'has-account-button', text && 'on-text'];
   return (
     // Another member starts with their own screens: nothing of the previous one stays.

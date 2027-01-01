@@ -267,10 +267,82 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.members a {
-  display: inline-flex;
+/* Members: one line each, with the initial, the name, and what the two are to each other. */
+.members {
+  padding: 0;
+  list-style: none;
+}
+
+.members li {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  gap: calc(var(--space) * 0.75);
+  padding: calc(var(--space) * 0.625) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The name takes the room left, and the button goes to its own line rather than squeeze it. */
+.members a {
+  display: flex;
+  flex: 1 1 5rem;
+  align-items: center;
+  min-width: 0;
   min-height: var(--target);
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.members .state {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+}
+
+.members .muted {
+  font-size: 0.8rem;
+}
+
+.members button {
+  min-height: var(--target);
+  padding-inline: calc(var(--space) * 0.75);
+}
+
+.members [role="alert"] {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.initial {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  height: var(--target);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  font-family: var(--title);
+  font-size: 1.375rem;
+}
+
+.tag {
+  padding: calc(var(--space) / 4) calc(var(--space) * 0.75);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.requests {
+  align-items: stretch;
+}
+
+.requests :is(h2, p),
+.alone p {
+  margin: 0;
 }
 
 .poster {
@@ -1319,22 +1391,6 @@ label.choice {
     grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr));
     align-items: start;
     column-gap: var(--margin);
-  }
-
-  .members {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-    gap: var(--space);
-    padding: 0;
-    list-style: none;
-  }
-
-  .members a {
-    display: flex;
-    padding: var(--space);
-    border-radius: var(--radius-card);
-    background: var(--surface);
-    overflow-wrap: anywhere;
   }
 
   /* Screens of text and forms: a readable column, in the middle of the room left. */

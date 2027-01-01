@@ -1,4 +1,5 @@
 // What the page of a film reads: its ratings and its reviews. Every value is bound, never written into the SQL.
+import { friendIds } from './friends';
 import { visible } from './members';
 
 /** `id` is that of the viewing, and `rating` is in half-stars. */
@@ -30,14 +31,27 @@ export async function ownReviews(db: D1Database, filmId: number, memberId: strin
   return (await db.prepare(sql).bind(filmId, memberId).all<Review>()).results;
 }
 
-/** Those of the other members that `viewer` may see, `count` at most from the one at `from` on. */
+type Found = Review & { authorId: string; author: string };
+const authors = `SELECT id, display_name AS name FROM members WHERE ${visible}`;
+const signed = 'e.id, e.rating, r.body AS text, m.id AS authorId, m.name AS author';
+
+/** All those of the friends of `viewer`, who come first on the page: read friend by friend, never the whole film. */
+export async function friendsReviews(db: D1Database, filmId: number, viewer: string) {
+  const sql = `SELECT ${signed} FROM (${friendIds}) friend
+    CROSS JOIN diary_entries e INDEXED BY diary_entries_film ON e.film_id = ?2 AND e.member_id = friend.id
+    CROSS JOIN (${authors}) m ON m.id = e.member_id
+    CROSS JOIN reviews r ON r.entry_id = e.id ${latest}`;
+  return (await db.prepare(sql).bind(viewer, filmId).all<Found>()).results;
+}
+
+/** Those of the other members that `viewer` may see, friends apart, `count` at most from the one at `from` on. */
 export async function othersReviews(db: D1Database, filmId: number, viewer: string, from: number, count: number) {
-  const sql = `SELECT e.id, e.rating, r.body AS text, m.id AS authorId, m.name AS author
+  const sql = `SELECT ${signed}
     FROM diary_entries e INDEXED BY diary_entries_reviewed
-    CROSS JOIN (SELECT id, display_name AS name FROM members WHERE ${visible}) m ON m.id = e.member_id
+    CROSS JOIN (${authors}) m ON m.id = e.member_id
     CROSS JOIN reviews r ON r.entry_id = e.id
-    WHERE e.film_id = ?2 AND e.reviewed = 1 AND e.member_id <> ?1 ${latest} LIMIT ?3 OFFSET ?4`;
-  type Found = Review & { authorId: string; author: string };
+    WHERE e.film_id = ?2 AND e.reviewed = 1 AND e.member_id <> ?1
+      AND e.member_id NOT IN (${friendIds}) ${latest} LIMIT ?3 OFFSET ?4`;
   return (await db.prepare(sql).bind(viewer, filmId, count, from).all<Found>()).results;
 }
 
