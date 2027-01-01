@@ -7,7 +7,7 @@ export default {
   fetch(request, env) {
     return respond(request, env);
   },
-  // Once a day (cloudflare.config.ts).
+  // Every hour (cloudflare.config.ts).
   async scheduled(_controller, env) {
     await deleteOldTests(env.DB, Date.now());
     await keepFilms(env, Date.now());

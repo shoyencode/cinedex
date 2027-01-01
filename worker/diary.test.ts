@@ -80,7 +80,7 @@ test('goes on refreshing when TMDB has removed a film', async () => {
   ]);
 });
 
-test('the daily task clears a film it cannot fetch before 6 months, and the diary keeps its entry', async () => {
+test('the hourly task clears a film it cannot fetch before 6 months, and the diary keeps its entry', async () => {
   const { db, env } = setUp();
   await addViewing(env, 'author', viewing, now);
   const down = { DB: db.d1 } as Env;
@@ -97,7 +97,7 @@ test('the daily task clears a film it cannot fetch before 6 months, and the diar
   expect(await diaryOf(env, 'author', now + filmLimit + 1)).toMatchObject([{ film: { title: 'Le Phare de papier' } }]);
 });
 
-test('the daily task refreshes old films without anyone visiting', async () => {
+test('the hourly task refreshes old films without anyone visiting', async () => {
   const { db, env } = setUp();
   await addViewing(env, 'author', viewing, now);
   await keepFilms(env, now + filmLife + 1);

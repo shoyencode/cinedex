@@ -74,6 +74,7 @@ const addresses: Record<string, [string, object?]> = {
   'GET entries :id': ['GET entries/seen'],
   'GET categories': ['GET categories'],
   'POST categories': ['POST categories', { name: `${mark} taste`, genres: null }],
+  'POST categories import': ['POST categories/import', { categories: [{ name: `${mark} taste`, genres: null }] }],
   'POST categories :id': ['POST categories/taste', { name: 'taken', genres: null }],
   'POST categories :id delete': ['POST categories/taste/delete'],
   'GET popular': ['GET popular'],
