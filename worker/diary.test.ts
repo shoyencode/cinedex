@@ -71,7 +71,7 @@ test('fetches a film again after 5 months, and keeps it if TMDB cannot be asked'
 test('goes on refreshing when TMDB has removed a film', async () => {
   const { db, env } = setUp();
   await addViewing(env, 'author', viewing, now);
-  db.d1.prepare("INSERT INTO films VALUES (1, 'Gone', 'Gone', NULL, NULL, '[]', 0, NULL)").run();
+  db.d1.prepare("INSERT INTO films (tmdb_id, title, fetched_at) VALUES (1, 'Gone', 0)").run();
   db.d1.prepare('UPDATE films SET title = ?, fetched_at = 1 WHERE tmdb_id = ?').bind('Old title', filmId).run();
   await refreshOldest(env, now + filmLife);
   expect(db.rows('SELECT title FROM films ORDER BY tmdb_id')).toEqual([
@@ -84,8 +84,17 @@ test('the hourly task clears a film it cannot fetch before 6 months, and the dia
   const { db, env } = setUp();
   await addViewing(env, 'author', viewing, now);
   const down = { DB: db.d1 } as Env;
-  const stored = () => db.rows('SELECT title, original_title, release_date, poster_path, genre_ids FROM films')[0];
-  const empty = { title: null, original_title: null, release_date: null, poster_path: null, genre_ids: null };
+  const fromTmdb = [
+    'title',
+    'original_title',
+    'release_date',
+    'poster_path',
+    'genre_ids',
+    'vote_count',
+    'vote_average',
+  ];
+  const stored = () => db.rows(`SELECT ${fromTmdb.join(', ')} FROM films`)[0];
+  const empty = Object.fromEntries(fromTmdb.map((column) => [column, null]));
 
   await keepFilms(down, now + filmLimit);
   expect(stored()).not.toEqual(empty);

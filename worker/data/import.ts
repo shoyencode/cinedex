@@ -24,12 +24,14 @@ export async function importViewings(
   await db.batch([
     db
       .prepare(
-        `INSERT INTO films (tmdb_id, title, original_title, release_date, poster_path, genre_ids, vote_count, fetched_at)
+        `INSERT INTO films (tmdb_id, title, original_title, release_date, poster_path, genre_ids, vote_count,
+          vote_average, fetched_at)
         SELECT value ->> 'tmdbId', value ->> 'title', value ->> 'originalTitle', value ->> 'releaseDate',
-          value ->> 'posterPath', value ->> 'genreIds', value ->> 'voteCount', ? FROM json_each(?) WHERE true
+          value ->> 'posterPath', value ->> 'genreIds', value ->> 'voteCount',
+          value ->> 'voteAverage', ? FROM json_each(?) WHERE true
         ON CONFLICT (tmdb_id) DO UPDATE SET title = excluded.title, original_title = excluded.original_title,
           release_date = excluded.release_date, poster_path = excluded.poster_path, genre_ids = excluded.genre_ids,
-          vote_count = excluded.vote_count, fetched_at = excluded.fetched_at`,
+          vote_count = excluded.vote_count, vote_average = excluded.vote_average, fetched_at = excluded.fetched_at`,
       )
       .bind(now, filmRows),
     db

@@ -29,11 +29,14 @@ test('the rating categories leave every existing row as it was', () => {
   expect(db.prepare('SELECT * FROM category_scores').all()).toEqual([]);
 });
 
-test('the number of votes leaves every existing film, rating and review as it was', () => {
+test.each([
+  ['0007_film_votes.sql', 'vote_count'],
+  ['0009_film_average.sql', 'vote_average'],
+])('%s leaves every existing film, rating and review as it was', (file, column) => {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  const before = files.indexOf('0007_film_votes.sql');
-  for (const file of files.slice(0, before)) db.exec(readFileSync(new URL(file, folder), 'utf8'));
+  const before = files.indexOf(file);
+  for (const earlier of files.slice(0, before)) db.exec(readFileSync(new URL(earlier, folder), 'utf8'));
   db.exec(`INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'Camille', 'owner', 1);
     INSERT INTO films (tmdb_id, title, fetched_at) VALUES (900001, 'Film', 1);
     INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, source, created_at)
@@ -43,8 +46,8 @@ test('the number of votes leaves every existing film, rating and review as it wa
   const films = db.prepare('SELECT * FROM films').all();
   const kept = rows();
 
-  db.exec(readFileSync(new URL('0007_film_votes.sql', folder), 'utf8'));
+  db.exec(readFileSync(new URL(file, folder), 'utf8'));
 
   expect(rows()).toEqual(kept);
-  expect(db.prepare('SELECT * FROM films').all()).toEqual(films.map((film) => ({ ...film, vote_count: null })));
+  expect(db.prepare('SELECT * FROM films').all()).toEqual(films.map((film) => ({ ...film, [column]: null })));
 });

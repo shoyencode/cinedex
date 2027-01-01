@@ -82,4 +82,22 @@ describe('importRows', () => {
     expect(answer).toEqual({ processed: 2, refused: [0], retryAfter: undefined });
     expect(read('SELECT film_id AS film FROM diary_entries')).toEqual([{ film: 2 }]);
   });
+
+  it('saves the average and the votes of a film, new or already there', async () => {
+    const film = (id: number) => ({ id, title: `Film ${id}`, release_date: '2001-05-04', vote_count: 60 });
+    vi.stubGlobal('fetch', async (address: string) => {
+      const id = Number(new URL(address).searchParams.get('query')?.slice(5));
+      return Response.json({ results: [{ ...film(id), vote_average: 7.199 }] });
+    });
+    const { d1, rows: read } = testDatabase();
+    await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
+    await d1.prepare("INSERT INTO films (tmdb_id, title, vote_count, fetched_at) VALUES (1, 'Film 1', 9, 0)").run();
+    const row = { year: '2001', watchedOn: '2026-03-12', rating: '', review: '' };
+    const rows = [1, 2].map((id) => ({ ...row, name: `Film ${id}` }));
+
+    await importRows({ DB: d1, TMDB_API_READ_TOKEN: 't' } as never, 'm', { rows }, now);
+
+    const saved = 'SELECT tmdb_id AS id, vote_count AS votes, vote_average AS average FROM films ORDER BY tmdb_id';
+    expect(read(saved)).toEqual([1, 2].map((id) => ({ id, votes: 60, average: 7.199 })));
+  });
 });

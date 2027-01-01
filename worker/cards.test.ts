@@ -21,3 +21,26 @@ test('a collection holds only the cards of its member, with the note that is sho
   expect(await films('a')).toEqual([1]);
   expect(await films('b')).toEqual([2]);
 });
+
+test('a test account, which nobody sees, is not one of the 20 members who decide a rarity', async () => {
+  const db = testDatabase();
+  const member = db.d1.prepare(
+    "INSERT INTO members (id, display_name, role, created_at, test_until) VALUES (?1, ?1, 'member', 1, ?2)",
+  );
+  const viewing = db.d1.prepare(
+    "INSERT INTO diary_entries (id, member_id, film_id, rating, source, created_at) VALUES (?1, ?1, 1, 10, 'app', 1)",
+  );
+  await db.d1.prepare("INSERT INTO films (tmdb_id, title, fetched_at) VALUES (1, 'F', 1)").run();
+  const rate = async (id: string, testUntil: number | null) => {
+    await member.bind(id, testUntil).run();
+    await viewing.bind(id).run();
+  };
+  for (let index = 1; index <= 19; index += 1) await rate(`m${index}`, null);
+  await rate('test', 5);
+  await db.d1.prepare("INSERT INTO reviews VALUES ('m1', 'x', 1)").run();
+  const rarity = async () => (await cardsOf(db.d1, 'm1'))[0]?.rarity;
+
+  expect(await rarity()).toBeNull();
+  await rate('m20', null);
+  expect(await rarity()).toBe('very-rare');
+});

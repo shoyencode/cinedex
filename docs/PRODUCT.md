@@ -8,7 +8,7 @@ Outline validated by the owner. It only changes with their agreement.
 4. **Categories**: each member creates their own, for all genres or only some. Share them by link and import those of others.
 5. **Public categories**: a selection highlighted by the application, that anyone can add.
 6. **Rating**: each category goes from 0.5 to 5 and counts equally. An empty category is ignored. The average is rounded to the nearest 0.5.
-7. **Cards**: one per film rated with a review in the diary. The less known the film, the rarer its card. A collection to browse.
+7. **Cards**: one per film rated with a review in the diary. The higher the average rating of the film, the rarer its card: TMDB's average, then the members' own once 20 of them have rated it. A collection to browse.
 8. **Left out at the start**: free sign-up, app stores, trading and battling cards, money, series.
 9. **Technologies**: React and Vite, a site that can be installed on a phone.
 10. **Architecture and hosting**: Cloudflare, free tier, for the application and the database.
