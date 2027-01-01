@@ -78,16 +78,18 @@ function parsed(text: string | undefined, needed?: string[]) {
  * The viewings of the .zip as Letterboxd gives it, from the files at its root: those under « deleted » and
  * « orphaned » have other paths. Rows with a date come first. A film that only ratings.csv or watched.csv lists is
  * one row without a date, but only beside a diary.csv: `skipped` says these two were left out for lack of it.
- * Null when it holds neither diary.csv nor reviews.csv. Throws a ZipError.
+ * `toSee` are the films of watchlist.csv, which are not viewings. Null when the .zip holds neither diary.csv,
+ * reviews.csv nor watchlist.csv. Throws a ZipError.
  */
 export async function readArchive(zip: Blob) {
-  const [diary, reviews, ratings, watched] = await readZip(zip, [
+  const [diary, reviews, ratings, watched, watchlist] = await readZip(zip, [
     'diary.csv',
     'reviews.csv',
     'ratings.csv',
     'watched.csv',
+    'watchlist.csv',
   ]);
-  if (diary === undefined && reviews === undefined) return null;
+  if (diary === undefined && reviews === undefined && watchlist === undefined) return null;
   const rows = merged(parsed(diary), parsed(reviews));
   if (diary !== undefined) {
     const film = (row: Row) => JSON.stringify([row.name, row.year]);
@@ -107,6 +109,8 @@ export async function readArchive(zip: Blob) {
   const undated = rows.filter((row) => !row.watchedOn).map((row): Row => ({ ...row, undated: true }));
   return {
     rows: [...rows.filter((row) => row.watchedOn), ...undated],
+    // The title and year only: the date of the list is not used.
+    toSee: parsed(watchlist, [columns.name, columns.year]).map(({ name, year }) => ({ name, year })),
     skipped: diary === undefined && (ratings !== undefined || watched !== undefined),
   };
 }
@@ -116,7 +120,7 @@ const rowsPerRequest = 16;
 const charactersPerRequest = 18_000;
 
 /** How many of the next rows go in one request: at least one. */
-export function nextChunk(rows: Row[], from: number) {
+export function nextChunk(rows: object[], from: number) {
   let size = 0;
   let count = 0;
   for (const row of rows.slice(from, from + rowsPerRequest)) {

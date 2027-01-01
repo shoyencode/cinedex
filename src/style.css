@@ -973,6 +973,22 @@ label.choice {
   accent-color: var(--accent);
 }
 
+/* The films to see: each poster, with its title, year and way off the list. */
+.to-see li {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) / 4);
+  overflow-wrap: anywhere;
+}
+
+.to-see p {
+  margin: 0;
+}
+
+.to-see button {
+  margin-top: auto;
+}
+
 /* The import of a Letterboxd export. */
 .import form {
   display: flex;
