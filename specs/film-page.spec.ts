@@ -44,6 +44,7 @@ async function ownServer(page: Page, average: number | null, votes: number | nul
     VALUES (900001, ?, '1998-05-06', '[18]', ${average}, ${votes}, ?)`;
   await server.rows(sql, lighthouse, Date.now());
 
+  let members = 0;
   let viewings = 0;
   /** Viewings of the film by a member, with their notes out of 10. */
   async function see(member: string, seen: Seen[]) {
@@ -63,9 +64,10 @@ async function ownServer(page: Page, average: number | null, votes: number | nul
     rows: server.rows,
     see,
     async addMember(member: string, seen: Seen[], testUntil: number | null = null) {
+      members += 1;
       const add = `INSERT INTO members (id, display_name, role, created_at, test_until)
         VALUES (?, ?, 'member', 1, ${testUntil})`;
-      await server.rows(add, `id-${member}`, member);
+      await server.rows(add, `member-${members}`, member);
       await see(member, seen);
     },
     setAverage: (now: number, count: number) =>
@@ -195,7 +197,7 @@ test('On the page of a film, a test account sees only its own review, and nobody
   await see(name, [{ on, note: 8, review: 'My own.' }]);
   received.length = 0;
   await page.reload();
-  await expect(page.getByText('My own.')).toBeVisible();
+  await expect(page.getByText('My own.').first()).toBeVisible();
   const answers = (await Promise.all(received)).join();
   expect(answers).toContain('My own.');
   expect(answers).not.toContain('By a ');
@@ -219,14 +221,14 @@ test('After rating and reviewing a film, its page shows the card earned and the 
   await expect(won(page)).toContainText('Très rare');
   await expect(toWin(page)).toHaveCount(0);
   await expect(page.getByRole('main')).toBeFocused();
-  await expect(page.getByText('La lumière reste longtemps.')).toBeVisible();
+  await expect(page.getByText('La lumière reste longtemps.').first()).toBeVisible();
   await expect(change(page).first()).toBeVisible();
   await checkAccessibility(page);
 
   // Seen again: the card is not a new one.
   await toReview(page).click();
   await save(page, 'Encore mieux.');
-  await expect(page.getByText('Encore mieux.')).toBeVisible();
+  await expect(page.getByText('Encore mieux.').first()).toBeVisible();
   await expect(won(page)).toHaveCount(0);
 
   await openCards(page);
@@ -250,19 +252,20 @@ test('After saving, going back leads to the search and never to the form again',
 });
 
 test('A review changed from the page of its film leads back to that page', async ({ page }) => {
-  await join(page);
+  // Other tests review the same film: the name makes the words unique.
+  const name = await join(page);
   await openFilm(page, lighthouse);
   await toReview(page).click();
-  await save(page, 'First words.');
+  await save(page, `First words of ${name}`);
   await change(page).click();
-  await expect(page.getByLabel('Critique')).toHaveValue('First words.');
-  await save(page, 'Better words.');
-  await expect(page.getByText('Better words.')).toBeVisible();
-  await expect(page.getByText('First words.')).toHaveCount(0);
+  await expect(page.getByLabel('Critique')).toHaveValue(`First words of ${name}`);
+  await save(page, `Better words of ${name}`);
+  await expect(page.getByText(`Better words of ${name}`).first()).toBeVisible();
+  await expect(page.getByText(`First words of ${name}`)).toHaveCount(0);
   await expect(won(page)).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Journal', exact: true }).click();
-  await expect(entries(page)).toContainText(['Better words.']);
+  await expect(entries(page)).toContainText([`Better words of ${name}`]);
 });
 
 test('A film without ratings or reviews says so on its page', async ({ page }) => {
@@ -313,24 +316,24 @@ test('The page of a film says when it is loading, when it could not load and whe
 });
 
 test('The address of a film opens its page for a member, and nothing for a visitor', async ({ page }) => {
-  await join(page);
+  const review = `Not for visitors, by ${await join(page)}`;
   await openFilm(page, lighthouse);
   await toReview(page).click();
-  await save(page, 'Not for visitors.');
+  await save(page, review);
   const carrying: string[] = [];
   page.on('response', async (response) => {
     const text = response.url().includes('/api/') ? await response.text().catch(() => '') : '';
-    if (text.includes('Not for visitors.')) carrying.push(response.url());
+    if (text.includes(review)) carrying.push(response.url());
   });
   const address = page.url();
   await page.goto(address);
   await expect(heading(page)).toHaveText(lighthouse);
-  await expect(page.getByText('Not for visitors.')).toBeVisible();
+  await expect(page.getByText(review).first()).toBeVisible();
   await expect.poll(() => carrying.length, 'requests that carried the review').toBeGreaterThan(0);
 
   await page.context().clearCookies();
   for (const url of carrying) expect((await page.request.get(url)).status(), url).toBe(401);
   await page.goto(address);
   await expect(page.getByRole('heading', { level: 2, name: 'Se connecter' })).toBeVisible();
-  await expect(page.getByText('Not for visitors.')).toHaveCount(0);
+  await expect(page.getByText(review)).toHaveCount(0);
 });
