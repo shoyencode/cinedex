@@ -3,8 +3,19 @@ import { DatabaseSync } from 'node:sqlite';
 import type { BrowserContext } from '@playwright/test';
 import { convertV4MiniflareOptions, Miniflare, Response } from 'miniflare';
 
-/** An invented film of the stand-in for TMDB. Without `en` or `original`, it has the same title everywhere. */
-export type Film = { title: string; year: number; en?: string; original?: string };
+/**
+ * An invented film of the stand-in for TMDB. Without `en` or `original`, it has the same title everywhere. Without
+ * `released`, it has a release in its year only. With `series`, it is a series: only their search knows it.
+ */
+export type Film = {
+  title: string;
+  year: number;
+  en?: string;
+  original?: string;
+  votes?: number;
+  released?: number[];
+  series?: true;
+};
 
 const plain = (text: string) =>
   text
@@ -17,7 +28,7 @@ const plain = (text: string) =>
 /**
  * A server of its own, as private-server.ts, but whose application asks TMDB for real and is answered here: the
  * test chooses the films, sees every call, and can have TMDB answer "too many requests". Only the search for a film
- * and the page of a film are answered, as TMDB does: titles in the language asked, 20 results a page.
+ * the search for a series and the page of a film are answered, as TMDB does: titles in the language asked, 20 results a page.
  */
 export async function tmdbServer(films: Film[]) {
   const output = '.cloudflare/output/v1/workers/default';
@@ -41,7 +52,7 @@ export async function tmdbServer(films: Film[]) {
     release_date: `${film.year}-05-04`,
     poster_path: null,
     genre_ids: [18],
-    vote_count: 500,
+    vote_count: film.votes ?? 500,
     adult: false,
   });
 
@@ -51,6 +62,7 @@ export async function tmdbServer(films: Film[]) {
       const query = plain(address.searchParams.get('query') ?? '');
       const year = address.searchParams.get('primary_release_year') ?? address.searchParams.get('year');
       const found = films.flatMap((film, index) => {
+        if (film.series) return [];
         const titles = [film.title, film.en, film.original].filter((title) => title !== undefined);
         const matches = query && titles.some((title) => plain(title).includes(query));
         return matches && (!year || Number(year) === film.year) ? [answer(film, index + 1, language)] : [];
@@ -59,9 +71,19 @@ export async function tmdbServer(films: Film[]) {
       const results = found.slice((page - 1) * 20, page * 20);
       return Response.json({ page, results, total_pages: Math.ceil(found.length / 20), total_results: found.length });
     }
+    if (address.pathname === '/3/search/tv') {
+      const query = plain(address.searchParams.get('query') ?? '');
+      const year = address.searchParams.get('first_air_date_year');
+      const results = films
+        .filter((film) => film.series && plain(film.title).includes(query) && (!year || Number(year) === film.year))
+        .map((film) => ({ name: film.title, original_name: film.title, first_air_date: `${film.year}-05-04` }));
+      return Response.json({ page: 1, results, total_pages: 1, total_results: results.length });
+    }
     const id = Number(address.pathname.match(/^\/3\/movie\/(\d+)$/)?.[1]);
     const film = films[id - 1];
-    return film ? Response.json(answer(film, id, language)) : Response.json({}, { status: 404 });
+    if (!film || film.series) return Response.json({}, { status: 404 });
+    const dates = (film.released ?? [film.year]).map((year) => ({ release_date: `${year}-05-04T00:00:00.000Z` }));
+    return Response.json({ ...answer(film, id, language), release_dates: { results: [{ release_dates: dates }] } });
   }
 
   const application = new Miniflare(

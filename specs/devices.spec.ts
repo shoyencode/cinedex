@@ -134,6 +134,7 @@ test("A member cannot see or remove another member's passkeys", async ({ page, b
 test('The devices page is accessible', async ({ page }) => {
   const { devices } = await enrol(page, ownerInvitationLink);
   await openDevices(page);
+  await page.waitForTimeout(1000); // Keys are named by the second: two in the same one would share a name.
   await addDevice(page, devices);
   await checkAccessibility(page);
 });
