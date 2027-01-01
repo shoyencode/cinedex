@@ -60,6 +60,9 @@ Drawings of every screen and state: <https://claude.ai/artifact/2Tw1XvsYLPQnCBD4
 - **Films to see.** "Films à voir", from "Mon compte": a sentence saying that a removed film comes back with a new import, then the list in the columns of the search, each film with poster, title, year and "Retirer". A removal is announced. Empty: "Aucun film à voir pour l'instant." and "Importer depuis Letterboxd". Loading: four placeholders.
 - **Delete.** The confirmation of the browser.
 - **My categories.** One card per category: name, genres or "Tous les genres", "Modifier" (the card becomes its form) and "Supprimer". Below, the form "Nouvelle catégorie": name, "Tous les genres" or "Certains genres" with a box per genre, "Créer la catégorie".
+- **Sharing categories.** Under the list, "Partager des catégories" opens a card: who can read the link, one box per category, "Créer le lien", then "Lien à partager" and "Copier le lien". Changing a box removes the link.
+- **Proposed categories.** At the end of "Mes catégories", "Catégories proposées": one card per category with its name, genres and "Ajouter", or "Déjà dans vos catégories". A failure is said on its card.
+- **A share link.** "Ajouter des catégories": one card per category with its box, name and genres ("Déjà dans vos catégories" when the name is taken), "Ajouter à mes catégories" and "Voir mes catégories". A broken link is an alert.
 - **Categories on a viewing.** Under "Mes catégories", the rating stars of each category that applies, with its name; a deleted one says "Catégorie supprimée". As soon as one has a note, "Moyenne : 3,5 / 5" and stars that cannot be set take the place of the note, with "La moyenne de vos catégories remplace votre note." under smaller stars, at the same height. The note set by hand comes back when every score is cleared. A member with no category sees the form as before. A viewing lists its scores, "Image : 4 / 5".
 
 ## Rating stars

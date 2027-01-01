@@ -909,9 +909,16 @@ fieldset {
 }
 
 .categories h2,
+.categories h3,
 .categories p,
 .category-form h2 {
   margin: 0;
+}
+
+.categories h3 {
+  font-family: var(--title);
+  font-size: 1.5rem;
+  font-weight: 400;
 }
 
 .genres {
@@ -922,6 +929,28 @@ fieldset {
 
 .category-form {
   max-width: none;
+}
+
+.categories + .secondary {
+  width: 100%;
+  margin-bottom: var(--space);
+}
+
+.category-form + section {
+  margin-top: var(--margin);
+}
+
+.categories li > button {
+  margin-top: calc(var(--space) / 2);
+}
+
+/* The card of what to share: its own padding is enough around its title and its words. */
+.category-form > .stack:first-child {
+  margin-top: 0;
+}
+
+.category-form > .stack > p {
+  margin: 0;
 }
 
 .categories .category-form {

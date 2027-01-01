@@ -15,7 +15,7 @@ export function rarityOf(votes: number | null) {
   return rarities.find(({ from }) => votes >= from)?.rarity ?? 'very-rare';
 }
 
-/** The collection of a member. It never asks TMDB: the daily task keeps the films. */
+/** The collection of a member. It never asks TMDB: the hourly task keeps the films. */
 export async function cardsOf(db: D1Database, memberId: string) {
   const films = await reviewedFilms(db, memberId);
   return films.map((film) => ({ ...shown(film), rarity: rarityOf(film.voteCount) }));
