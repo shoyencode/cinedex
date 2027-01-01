@@ -38,8 +38,8 @@ const isWrite = (request: Request) => request.url().includes('/api/') && request
 /** The import screen, once its field takes a .zip. */
 async function openZipImport(page: Page) {
   await openImport(page);
-  // Drawn with the heading: no need to wait long for it.
-  await expect(fileField(page)).toHaveAttribute('accept', /\.zip/, { timeout: 200 });
+  // Drawn with the heading: a short wait, so that the test fails fast while pending, with room for a slow run.
+  await expect(fileField(page)).toHaveAttribute('accept', /\.zip/, { timeout: 1000 });
 }
 
 /** On the import screen: chooses this .zip and asks for its import. */

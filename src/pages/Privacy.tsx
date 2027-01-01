@@ -12,7 +12,8 @@ export function Privacy() {
       <h2>Qui le voit</h2>
       <p>
         Les membres connectés voient votre nom, votre journal, vos notes (avec le nom de vos catégories) et vos
-        critiques. La personne qui héberge cinedex a accès à la base de données, chez Cloudflare.
+        critiques. La personne qui héberge cinedex a accès à la base de données, chez Cloudflare. Un lien de partage de
+        catégories montre leurs noms et leurs genres à toute personne qui le possède.
       </p>
       <p>
         Les affiches sont chargées directement depuis TMDB, qui voit l'adresse IP de votre appareil. Le texte de vos
