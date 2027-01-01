@@ -315,6 +315,16 @@ button:disabled {
   margin: 0;
 }
 
+.member-placeholders {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) * 0.75);
+}
+
+.member-placeholders div {
+  height: 4rem;
+}
+
 .initial {
   display: flex;
   flex: none;

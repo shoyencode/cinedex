@@ -40,6 +40,14 @@ export function Members({ member, onSessionChanged }: ListProps & { member: Memb
     <>
       <h1>Membres</h1>
       {!data && <Loading error={error} retry={load} />}
+      {!data && !error && (
+        <div className="member-placeholders" aria-hidden="true">
+          <div className="placeholder" />
+          <div className="placeholder" />
+          <div className="placeholder" />
+          <div className="placeholder" />
+        </div>
+      )}
       {asking.length > 0 && (
         <section className="panel requests" aria-labelledby="requests">
           <h2 id="requests">{asking.length > 1 ? 'Demandes reçues' : 'Demande reçue'}</h2>
