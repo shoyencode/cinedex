@@ -5,7 +5,7 @@ import { halfStars, reviewLength, watchedDate } from './diary';
 import type { Env } from './env';
 import { filmWithYears, searchTmdb, shown, TmdbBusy, type TmdbFilm } from './tmdb';
 
-const rowsPerRequest = 16;
+export const rowsPerRequest = 16;
 // One request of the free tier of Workers can make 50 calls: the rows that no longer fit wait for the next one.
 const callsPerRequest = 50;
 // Workers holds 6 outgoing connections: 3 rows ask 2 searches each.
@@ -17,19 +17,27 @@ function plain(title: string) {
   return words.replace(/[^\p{L}\p{N}]+/gu, ' ').trim() || title.trim();
 }
 
-/** The values of a row as the diary takes them, or null when its rules refuse one of them. */
-function checked(row: Record<string, unknown>, now: number) {
-  const { name, year, review } = row;
+/** The title and year that name the film of a row, or null when one is missing. */
+export function titled(row: unknown) {
+  if (!row || typeof row !== 'object') return null;
+  const { name, year } = row as Record<string, unknown>;
   if (typeof name !== 'string' || !name.trim() || name.length > 300) return null;
   if (typeof year !== 'string' || !/^\d{4}$/.test(year)) return null;
+  return { name: name.trim(), year: Number(year) };
+}
+
+/** The values of a row as the diary takes them, or null when its rules refuse one of them. */
+function checked(row: unknown, now: number) {
+  const film = titled(row);
+  if (!film) return null;
+  const { review, ...values } = row as Record<string, unknown>;
   if (typeof review !== 'string' || review.length > reviewLength) return null;
   try {
     return {
-      name: name.trim(),
-      year: Number(year),
+      ...film,
       // Only a row marked as undated may lack a date.
-      watchedOn: row.undated === true && row.watchedOn === '' ? null : watchedDate(row.watchedOn, now),
-      rating: halfStars(row.rating),
+      watchedOn: values.undated === true && values.watchedOn === '' ? null : watchedDate(values.watchedOn, now),
+      rating: halfStars(values.rating),
       review: review.trim() ? review : '',
     };
   } catch (error) {
@@ -123,6 +131,42 @@ async function stillThere(env: Env, id: number) {
   }
 }
 
+/** Finds the film of a title and year, or says why there is none. */
+type Search = (name: string, year: number) => ReturnType<typeof findByName>;
+
+/**
+ * Looks up each row, a few at a time, in their order, asking TMDB once for a name that several rows give. `found`
+ * stops before the group of rows that could pass the calls of one request, and before the first row that TMDB was too
+ * busy for: `retryAfter` then says how long to wait.
+ */
+export async function findInOrder<T>(env: Env, rows: unknown[], find: (row: unknown, search: Search) => Promise<T>) {
+  let calls = 0;
+  const count = (more: number) => {
+    calls += more;
+  };
+  const searches = new Map<string, ReturnType<Search>>();
+  const search: Search = (name, year) => {
+    const key = `${year} ${plain(name)}`;
+    const asked = searches.get(key) ?? findByName(env, name, year, count);
+    searches.set(key, asked);
+    return asked;
+  };
+  const found: T[] = [];
+  let retryAfter: number | undefined;
+  while (found.length < rows.length && retryAfter === undefined && calls + atOnce * callsPerName <= callsPerRequest) {
+    const group = rows.slice(found.length, found.length + atOnce).map((row) => find(row, search));
+    for (const result of await Promise.allSettled(group)) {
+      if (result.status === 'rejected') {
+        if (!(result.reason instanceof TmdbBusy)) throw result.reason;
+        retryAfter = result.reason.retryAfter;
+        break;
+      }
+      found.push(result.value);
+    }
+  }
+  return { found, retryAfter };
+}
+
 /**
  * Imports the first rows of the request. `processed` says how many are dealt with: fewer than sent when the calls of
  * one request are used up, or when TMDB has too many requests, and `retryAfter` then says how long to wait. `refused`
@@ -132,20 +176,12 @@ async function stillThere(env: Env, id: number) {
 export async function importRows(env: Env, memberId: string, body: Record<string, unknown>, now: number) {
   const { rows } = body;
   if (!Array.isArray(rows) || rows.length > rowsPerRequest) throw new Refused(400, 'body');
-  let calls = 0;
-  const count = (more: number) => {
-    calls += more;
-  };
-  const searches = new Map<string, ReturnType<typeof findByName>>();
-  const find = async (row: unknown) => {
-    const values = row && typeof row === 'object' ? checked(row as Record<string, unknown>, now) : null;
+  const { found, retryAfter } = await findInOrder(env, rows, async (row, search) => {
+    const values = checked(row, now);
     if (!values) return 'values';
-    const key = `${values.year} ${plain(values.name)}`;
-    const search = searches.get(key) ?? findByName(env, values.name, values.year, count);
-    searches.set(key, search);
-    const found = await search;
-    return typeof found === 'string' ? found : { ...found, values };
-  };
+    const film = await search(values.name, values.year);
+    return typeof film === 'string' ? film : { ...film, values };
+  });
 
   const films = new Map<number, TmdbFilm>();
   // One viewing per film and day: the first value stays, a later row only fills what is missing.
@@ -158,35 +194,26 @@ export async function importRows(env: Env, memberId: string, body: Record<string
   };
   const chosen = new Map<number, ReturnType<typeof shown>>();
   const undatedReviews: { index: number; filmId: number; body: string }[] = [];
-  let processed = 0;
-  let retryAfter: number | undefined;
-  while (processed < rows.length && retryAfter === undefined && calls + atOnce * callsPerName <= callsPerRequest) {
-    for (const result of await Promise.allSettled(rows.slice(processed, processed + atOnce).map(find))) {
-      if (result.status === 'rejected') {
-        if (!(result.reason instanceof TmdbBusy)) throw result.reason;
-        retryAfter = result.reason.retryAfter;
-        break;
-      }
-      if (typeof result.value === 'string') refuse(processed, result.value);
-      else {
-        const { film, values } = result.value;
-        const key = `${film.tmdbId} ${values.watchedOn}`;
-        const first = viewings.get(key);
-        films.set(film.tmdbId, film);
-        if (result.value.chosen) chosen.set(film.tmdbId, shown(film));
-        if (values.watchedOn === null && values.review) {
-          undatedReviews.push({ index: processed, filmId: film.tmdbId, body: values.review });
-        }
-        viewings.set(key, {
-          id: first?.id ?? crypto.randomUUID(),
-          filmId: film.tmdbId,
-          watchedOn: values.watchedOn,
-          rating: first?.rating ?? values.rating,
-          review: first?.review || values.review,
-        });
-      }
-      processed += 1;
+  for (const [index, result] of found.entries()) {
+    if (typeof result === 'string') {
+      refuse(index, result);
+      continue;
     }
+    const { film, values } = result;
+    const key = `${film.tmdbId} ${values.watchedOn}`;
+    const first = viewings.get(key);
+    films.set(film.tmdbId, film);
+    if (result.chosen) chosen.set(film.tmdbId, shown(film));
+    if (values.watchedOn === null && values.review) {
+      undatedReviews.push({ index, filmId: film.tmdbId, body: values.review });
+    }
+    viewings.set(key, {
+      id: first?.id ?? crypto.randomUUID(),
+      filmId: film.tmdbId,
+      watchedOn: values.watchedOn,
+      rating: first?.rating ?? values.rating,
+      review: first?.review || values.review,
+    });
   }
   // Dated viewings first: a viewing without a date is only added for a film that the diary still does not have.
   const all = [...viewings.values()];
@@ -201,5 +228,5 @@ export async function importRows(env: Env, memberId: string, body: Record<string
       if (!kept.some((one) => one.filmId === filmId && one.body.trim() === body.trim())) refuse(index, 'review');
     }
   }
-  return { processed, refused, reasons, chosen: [...chosen.values()], retryAfter };
+  return { processed: found.length, refused, reasons, chosen: [...chosen.values()], retryAfter };
 }

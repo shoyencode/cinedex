@@ -1,16 +1,1 @@
-[
-  "A .zip adds the films of its watchlist.csv, once, and never those of deleted or orphaned",
-  "A film of the watchlist that matches nothing, or several, or has no year, is listed",
-  "A long watchlist is added in full, even when TMDB asks to wait",
-  "The date of a row of the watchlist is neither sent nor kept",
-  "A row of the watchlist never creates a viewing",
-  "« Mon compte » leads to the films to see, with poster, title and year, in a steady order",
-  "A member removes a film to see, and the screen says that an import can bring it back",
-  "A member can never read or change the films to see of another",
-  "The export holds the films to see",
-  "Deleting the account removes the films to see",
-  "The screen of the films to see is accessible, and says when it loads or fails",
-  "A film to see whose TMDB data is old is fetched again",
-  "The import no longer says that the watchlist is left out",
-  "The privacy page and « Mes données » name the watchlist"
-]
+[]
