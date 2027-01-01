@@ -15,12 +15,17 @@ const ratersNeeded = 20;
 
 type Averages = Pick<ReviewedFilm, 'voteCount' | 'voteAverage' | 'raters' | 'ratersAverage'>;
 
-/** null: the average is not known yet, or rests on too few votes. It is never rounded: 7.199 is below 7.2. */
-export function rarityOf({ voteCount, voteAverage, raters, ratersAverage }: Averages) {
-  const fromTmdb = (voteCount ?? 0) >= votesNeeded ? voteAverage : null;
-  const average = raters >= ratersNeeded ? ratersAverage : fromTmdb;
-  if (average === null) return null;
-  return rarities.find(({ from }) => average >= from)?.rarity ?? 'common';
+/** The overall rating of a film, out of 10. null: it is not known yet, or rests on too few votes. */
+export function overallOf({ voteCount, voteAverage, raters, ratersAverage }: Averages) {
+  if (raters >= ratersNeeded && ratersAverage !== null) return { average: ratersAverage, source: 'members' as const };
+  if ((voteCount ?? 0) < votesNeeded || voteAverage === null) return null;
+  return { average: voteAverage, source: 'tmdb' as const };
+}
+
+/** null without an overall rating. That rating is never rounded: 7.199 is below 7.2. */
+export function rarityOf(averages: Averages) {
+  const overall = overallOf(averages);
+  return overall && (rarities.find(({ from }) => overall.average >= from)?.rarity ?? 'common');
 }
 
 /** The collection of a member. It never asks TMDB: the hourly task keeps the films. */

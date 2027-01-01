@@ -2,7 +2,7 @@
 import { Refused } from './auth/refused';
 import { clearFilms, filmsToRenew, findFilm, forgetFilm, saveFilm, staleFilms } from './data/diary';
 import type { Env } from './env';
-import { filmFromTmdb, shown } from './tmdb';
+import { filmFromTmdb } from './tmdb';
 
 // TMDB's terms do not allow caching for longer than 6 months: films are fetched again after 5, to keep a margin.
 export const filmLife = 150 * 24 * 60 * 60 * 1000;
@@ -46,17 +46,15 @@ export async function refreshOldest(env: Env, now: number) {
   await refreshFilms(env, await staleFilms(env.DB, now - filmLife, perRequest), now);
 }
 
-/** The film of the page that adds it to the diary, with its genres. Looking at it stores nothing new. */
-export async function filmPage(env: Env, tmdbId: number, now: number) {
+/** A film to show, from what we keep or else from TMDB, with its genres. Looking at it stores nothing new. */
+export async function knownFilm(env: Env, tmdbId: number, now: number) {
   const saved = await findFilm(env.DB, tmdbId);
   const withGenres = (row: NonNullable<typeof saved>) => ({
-    film: shown(row),
+    ...row,
     genreIds: JSON.parse(row.genreIds ?? '[]') as number[],
   });
   if (saved?.title && saved.fetchedAt >= now - filmLife) return withGenres(saved);
   if (saved) await refreshFilms(env, [tmdbId], now);
   const film = await findFilm(env.DB, tmdbId);
-  if (film?.title) return withGenres(film);
-  const fetched = await filmFromTmdb(env, tmdbId);
-  return { film: shown(fetched), genreIds: fetched.genreIds };
+  return film?.title ? withGenres(film) : filmFromTmdb(env, tmdbId);
 }

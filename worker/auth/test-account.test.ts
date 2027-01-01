@@ -71,6 +71,8 @@ const addresses: Record<string, [string, object?]> = {
   'GET members': ['GET members'],
   'GET members :id': ['GET members/friend'],
   'GET films :id': ['GET films/900001'],
+  'GET films :id page': ['GET films/900001/page'],
+  'GET films :id reviews': ['GET films/900001/reviews'],
   'GET entries :id': ['GET entries/seen'],
   'GET categories': ['GET categories'],
   'POST categories': ['POST categories', { name: `${mark} taste`, genres: null }],

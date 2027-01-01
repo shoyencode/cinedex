@@ -15,10 +15,12 @@ import type { Member } from './data/accounts';
 import { listPasskeys } from './data/devices';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
-import { filmPage, refreshOldest } from './films';
+import { filmPage, reviewsOf } from './film-page';
+import { knownFilm, refreshOldest } from './films';
 import { importRows } from './import';
 import { members, profile } from './members';
 import { popularFilms, searchFilms } from './search';
+import { shown } from './tmdb';
 
 type Handler = (member: Member) => unknown;
 
@@ -44,9 +46,13 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
       return (member) => profile(env, id, member.id, now);
     case 'GET films :id':
       return async (member) => {
-        const { film, genreIds } = await filmPage(env, Number(id), now);
-        return { film, categories: await formCategories(env.DB, member.id, genreIds, []) };
+        const film = await knownFilm(env, Number(id), now);
+        return { film: shown(film), categories: await formCategories(env.DB, member.id, film.genreIds, []) };
       };
+    case 'GET films :id page':
+      return (member) => filmPage(env, Number(id), member.id, now);
+    case 'GET films :id reviews':
+      return (member) => reviewsOf(env, Number(id), member.id, Number(new URL(request.url).searchParams.get('from')));
     case 'GET entries :id':
       return (member) => ownViewing(env, member.id, id);
     case 'GET categories':
