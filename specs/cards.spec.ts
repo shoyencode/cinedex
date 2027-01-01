@@ -2,9 +2,12 @@ import { addViewing, card, cards, cardsLink, clocks, dailyTask, editViewing, ope
 import { createCategory, openCategories, score } from './categories';
 import { deleteViewing, entries, lighthouse, midnight, openNewViewing, openViewing } from './films';
 import { join } from './members';
+import { privateServer } from './private-server';
 import { checkAccessibility, cutData, expect, holdData, test } from './support';
 
 test('A viewing with a note and a review gives its film one card, with its rarity', async ({ page }) => {
+  // A database of its own: in the shared one, 20 members of other tests rate these films and decide their rarity.
+  await (await privateServer()).serve(page.context());
   await join(page);
   await openCards(page);
   await expect(page).toHaveTitle('Mes cartes · cinedex');
