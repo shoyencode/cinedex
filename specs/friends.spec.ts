@@ -25,7 +25,7 @@ const line = (page: Page, name: string) =>
     .getByRole('main')
     .getByRole('listitem')
     .filter({ has: page.getByRole('link', { name, exact: true }) });
-const ask = (of: Locator) => of.getByRole('button', { name: /^Demander (.+ )?en ami$/ });
+const ask = (of: Locator) => of.getByRole('button', { name: /^Demander .*en ami/ });
 const received = (page: Page) => page.getByRole('region', { name: /reçue/i });
 
 /** The button is there, or the test stops at once. A confirmation by the browser is accepted, but not required. */
