@@ -19,12 +19,28 @@ export const test = base.extend<{ rules: undefined }>({
   ],
 });
 
-/** Automatic accessibility check (WCAG 2.2 AA) of what the page shows right now. */
+/** Automatic accessibility check (WCAG 2.2 AA) of what the page shows right now, then two faults that it does not see. */
 export async function checkAccessibility(page: Page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes.length})`)).toEqual([]);
+
+  const smallFields = await page.locator('input, textarea, select').evaluateAll((fields) =>
+    fields
+      .filter(
+        (field) =>
+          field.checkVisibility() && !field.matches('[type=checkbox], [type=radio], [type=range], [type=file]'),
+      )
+      .map((field) => `${field.outerHTML.slice(0, 80)}: ${getComputedStyle(field).fontSize}`)
+      .filter((field) => Number.parseFloat(field.slice(field.lastIndexOf(':') + 1)) < 16),
+  );
+  expect(smallFields, 'fields under 16 px: an iPhone zooms the page when one is tapped').toEqual([]);
+
+  const buttons = (await page.locator('body').ariaSnapshot()).matchAll(/^\s*- '?button "((?:[^"\\]|\\.)*)"/gm);
+  const names = [...buttons].map(([, name]) => name);
+  const twice = names.filter((name, index) => names.indexOf(name) !== index);
+  expect(twice, 'buttons with the same name: nobody can tell which one acts on what').toEqual([]);
 }
 
 /** From now on the server keeps its data until `release` is called. */
