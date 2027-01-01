@@ -57,7 +57,7 @@ test('the average of the members follows each rating added, changed or deleted, 
   const members = "('a', 'A', 'owner', 1), ('b', 'B', 'member', 1), ('c', 'C', 'member', 1)";
   await db.d1.prepare(`INSERT INTO members (id, display_name, role, created_at) VALUES ${members}`).run();
   const form = (rating: string) => ({ filmId: 900001, watchedOn: '2026-03-12', rating, review: '' });
-  const ours = () => db.rows('SELECT raters, raters_average AS average FROM films WHERE tmdb_id = 900001')[0];
+  const ours = () => db.rows('SELECT raters, average FROM film_ratings WHERE film_id = 900001')[0];
 
   const first = await addViewing(env, 'a', form('5'), now);
   expect(ours()).toEqual({ raters: 1, average: 10 });
@@ -81,5 +81,5 @@ test('the average of the members follows each rating added, changed or deleted, 
   expect(await deleteMember(db.d1, 'b')).toBe(true);
   expect(ours()).toEqual({ raters: 1, average: 8 });
   await removeViewing(env, 'a', first.id);
-  expect(ours()).toEqual({ raters: 0, average: null });
+  expect(ours()).toBeUndefined();
 });

@@ -110,9 +110,11 @@ export type ReviewedFilm = {
  */
 export async function reviewedFilms(db: D1Database, memberId: string) {
   const sql = `SELECT f.tmdb_id AS tmdbId, f.title, f.release_date AS releaseDate, f.poster_path AS posterPath,
-    f.vote_count AS voteCount, f.vote_average AS voteAverage, f.raters, f.raters_average AS ratersAverage
+    f.vote_count AS voteCount, f.vote_average AS voteAverage, COALESCE(o.raters, 0) AS raters,
+    o.average AS ratersAverage
     FROM diary_entries e JOIN reviews r ON r.entry_id = e.id
-    JOIN films f ON f.tmdb_id = e.film_id WHERE e.member_id = ? AND e.rating IS NOT NULL
+    JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN film_ratings o ON o.film_id = e.film_id
+    WHERE e.member_id = ? AND e.rating IS NOT NULL
     GROUP BY f.tmdb_id ORDER BY MAX(e.watched_on) DESC NULLS LAST, MAX(e.created_at) DESC`;
   return (await db.prepare(sql).bind(memberId).all<ReviewedFilm>()).results;
 }

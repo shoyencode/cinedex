@@ -31,8 +31,7 @@ test('the rating categories leave every existing row as it was', () => {
 
 test.each([
   ['0007_film_votes.sql', { vote_count: null }],
-  // The ratings already there are counted, one voice for both of Camille, and none for the test account.
-  ['0009_film_average.sql', { vote_average: null, raters: 2, raters_average: 6.75 }],
+  ['0009_film_average.sql', { vote_average: null }],
 ])('%s leaves every existing film, rating and review as it was', (file, added) => {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
@@ -53,4 +52,7 @@ test.each([
 
   expect(rows()).toEqual(kept);
   expect(db.prepare('SELECT * FROM films').all()).toEqual(films.map((film) => ({ ...film, ...added })));
+  // The ratings already there are counted, one voice for both of Camille, and none for the test account.
+  if (file === '0009_film_average.sql')
+    expect(db.prepare('SELECT * FROM film_ratings').all()).toEqual([{ film_id: 900001, raters: 2, average: 6.75 }]);
 });

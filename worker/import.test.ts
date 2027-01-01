@@ -103,8 +103,8 @@ describe('importRows', () => {
 
     await importRows({ DB: d1, TMDB_API_READ_TOKEN: 't' } as never, 'm', { rows }, now);
 
-    const saved = `SELECT tmdb_id AS id, vote_count AS votes, vote_average AS average, raters, raters_average AS ours
-      FROM films ORDER BY tmdb_id`;
+    const saved = `SELECT tmdb_id AS id, vote_count AS votes, vote_average AS average, raters, film_ratings.average AS ours
+      FROM films LEFT JOIN film_ratings ON film_id = tmdb_id ORDER BY tmdb_id`;
     expect(read(saved)).toEqual([
       { id: 1, votes: 60, average: 7.199, raters: 1, ours: 6 },
       { id: 2, votes: 60, average: 7.199, raters: 1, ours: 8 },
