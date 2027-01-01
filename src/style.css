@@ -1032,6 +1032,13 @@ label.choice {
   gap: var(--space);
 }
 
+/* Choosing by hand a row that was left out. */
+.choice {
+  display: grid;
+  gap: var(--space);
+  padding-top: var(--space);
+}
+
 .chosen .poster {
   font-size: 0.6rem;
   text-align: center;

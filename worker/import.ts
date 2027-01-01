@@ -3,13 +3,17 @@ import { Refused } from './auth/refused';
 import { type Imported, importViewings, reviewsOfFilms } from './data/import';
 import { halfStars, reviewLength, watchedDate } from './diary';
 import type { Env } from './env';
-import { filmWithYears, searchTmdb, shown, TmdbBusy, type TmdbFilm } from './tmdb';
+import { filmWithYears, searchSeries, searchTmdb, shown, TmdbBusy, type TmdbFilm } from './tmdb';
 
 export const rowsPerRequest = 16;
 // One request of the free tier of Workers can make 50 calls: the rows that no longer fit wait for the next one.
 const callsPerRequest = 50;
-// Workers holds 6 outgoing connections: 3 rows ask 2 searches each.
+// Workers holds 6 outgoing connections: 3 rows ask 2 searches each. A name costs 13 calls at most, so the first 3
+// rows of a request always fit.
 const atOnce = 3;
+
+/** The calls of this request are used up. */
+class OutOfCalls extends Error {}
 
 /** A title without its case, accents and punctuation. */
 function plain(title: string) {
@@ -17,10 +21,18 @@ function plain(title: string) {
   return words.replace(/[^\p{L}\p{N}]+/gu, ' ').trim() || title.trim();
 }
 
-/** The title and year that name the film of a row, or null when one is missing. */
-export function titled(row: unknown) {
+/**
+ * What names the film of a row: its number on TMDB when the member chose it by hand, otherwise its title and year.
+ * Null when neither does.
+ */
+export function titled(row: unknown): { name: string; year: number; filmId?: number } | null {
   if (!row || typeof row !== 'object') return null;
-  const { name, year } = row as Record<string, unknown>;
+  const { name, year, filmId } = row as Record<string, unknown>;
+  if (filmId !== undefined) {
+    return typeof filmId === 'number' && Number.isSafeInteger(filmId) && filmId > 0
+      ? { name: '', year: 0, filmId }
+      : null;
+  }
   if (typeof name !== 'string' || !name.trim() || name.length > 300) return null;
   if (typeof year !== 'string' || !/^\d{4}$/.test(year)) return null;
   return { name: name.trim(), year: Number(year) };
@@ -47,12 +59,15 @@ function checked(row: unknown, now: number) {
 }
 
 /** Why a row is left out. */
-type Reason = 'none' | 'several' | 'values' | 'review';
+type Reason = 'none' | 'several' | 'series' | 'values' | 'review';
 
 // The two thresholds of docs/DECISIONS.md (2027-01-01): among films of the same name, one is taken when it has at least `known` votes on TMDB, and `clear` times those of
 // all the others together.
 const known = 100;
 const clear = 50;
+// How far TMDB may date a film after the file, and how many films of each such year have their releases looked up.
+const yearsLater = 2;
+const pagesPerYear = 3;
 const votes = (film: TmdbFilm) => film.voteCount ?? 0;
 
 /** The film that a name stands for among these, or undefined when there is none or a doubt remains. */
@@ -63,54 +78,84 @@ function settled(films: TmdbFilm[]) {
 }
 
 /**
- * The films of this year that answer to this name by their French, English or original title, so TMDB is searched in
- * both languages. `inFrench` holds the numbers of those whose data is in French.
+ * The films TMDB finds for this name in this year, searched in French and in English. `matching` gives those with a
+ * French, English or original title that passes a test, in French when the French search has them: `inFrench`.
  */
-async function namesakes(env: Env, name: string, year: number) {
-  const wanted = plain(name);
+async function ofYear(env: Env, name: string, year: number) {
   const [french = [], english = []] = await Promise.all(
     ['fr-FR', 'en-US'].map(async (language) => {
       const films = await searchTmdb(env, name, { language, primary_release_year: String(year) });
-      return films.filter(
-        (film) =>
-          film.releaseDate?.startsWith(String(year)) &&
-          [film.title, film.originalTitle].some((title) => plain(title) === wanted),
-      );
+      return films.filter((film) => film.releaseDate?.startsWith(String(year)));
     }),
   );
   const inFrench = new Set(french.map((film) => film.tmdbId));
-  return { films: [...french, ...english.filter((film) => !inFrench.has(film.tmdbId))], inFrench };
+  const matching = (test: (title: string) => boolean) => {
+    const passes = (film: TmdbFilm) => [film.title, film.originalTitle].some(test);
+    const inEnglish = english.filter(passes);
+    const ids = new Set(inEnglish.map((film) => film.tmdbId));
+    const first = french.filter((film) => passes(film) || ids.has(film.tmdbId));
+    return [...first, ...inEnglish.filter((film) => !inFrench.has(film.tmdbId))];
+  };
+  return { matching, inFrench };
 }
 
-// What one name can cost: two searches for its year, two for the next one, and the page of a film of each.
-const callsPerName = 6;
+/** Whether a title is this name followed by a subtitle, as « Name: the rest » or « Name - the rest ». */
+function subtitled(title: string, wanted: string) {
+  const parts = title.split(/(\s*:\s*|\s+[-–—]\s+)/);
+  return parts.some((_, at) => at % 2 === 1 && plain(parts.slice(0, at).join('')) === wanted);
+}
 
 /**
  * The film of this name and year, or why there is none: a doubt is never settled by a guess. TMDB may date a film
- * first shown at a festival one year later than Letterboxd: such a film only counts when TMDB also records a release
- * in the year asked. `chosen` says that it has namesakes. `count` is told of each call to TMDB.
+ * first shown at a festival one or two years later than Letterboxd: such a film only counts when TMDB also records a
+ * release in the year asked. When no film has this exact title, the only known one of that year with a subtitle is
+ * taken. `chosen` says that the member should check the film. `count` is told of each call to TMDB before it is made.
  */
 async function findByName(env: Env, name: string, year: number, count: (calls: number) => void) {
+  const wanted = plain(name);
+  const exact = (title: string) => plain(title) === wanted;
   count(2);
-  const { films, inFrench } = await namesakes(env, name, year);
-  let film = settled(films);
-  let several = films.length > 1;
-  if (!film || votes(film) < known) {
+  const first = await ofYear(env, name, year);
+  const inFrench = new Set(first.inFrench);
+  // The films weighed against each other, and the pages already read, which are in French.
+  let rivals = first.matching(exact);
+  const pages = new Map<number, TmdbFilm>();
+  let namesake = rivals.length > 0;
+  let film = settled(rivals);
+  for (let later = 1; later <= yearsLater && (!film || votes(film) < known); later++) {
     count(2);
-    const later = (await namesakes(env, name, year + 1)).films.sort((a, b) => votes(b) - votes(a));
-    if (later[0]) {
+    const next = await ofYear(env, name, year + later);
+    for (const id of next.inFrench) inFrench.add(id);
+    const found = next.matching(exact).sort((a, b) => votes(b) - votes(a));
+    namesake ||= found.length > 0;
+    const released: TmdbFilm[] = [];
+    for (const one of found.slice(0, pagesPerYear)) {
       count(1);
-      const page = await stillThere(env, later[0].tmdbId);
-      if (page?.releaseYears.includes(year)) {
-        const all = [...films, ...later];
-        several = all.length > 1;
-        film = settled(all);
-        // Its page is already in French.
-        if (film?.tmdbId === page.tmdbId) return { film: page, chosen: several };
-      }
+      const page = await stillThere(env, one.tmdbId);
+      if (!page?.releaseYears.includes(year)) continue;
+      released.push(one);
+      pages.set(one.tmdbId, page);
     }
+    if (!released.length) continue;
+    // Those not looked up have the fewest votes: they only weigh against the others.
+    rivals = [...rivals, ...released, ...found.slice(pagesPerYear)];
+    film = settled(rivals);
   }
-  if (!film) return several ? 'several' : 'none';
+  let longer = false;
+  if (!film && !namesake) {
+    rivals = first.matching((title) => subtitled(title, wanted)).filter((one) => votes(one) >= known);
+    film = rivals.length === 1 ? rivals[0] : undefined;
+    longer = true;
+  }
+  if (!film) {
+    if (rivals.length > 1) return 'several';
+    // A series is not kept: the member is told, rather than that nothing was found.
+    count(1);
+    return (await searchSeries(env, name, year)).some((titles) => titles.some(exact)) ? 'series' : 'none';
+  }
+  const chosen = longer || rivals.length > 1 || Number(film.releaseDate?.slice(0, 4)) - year > 1;
+  const read = pages.get(film.tmdbId);
+  if (read) return { film: read, chosen };
   // What is kept of a film is in French.
   if (!inFrench.has(film.tmdbId)) {
     count(1);
@@ -118,7 +163,7 @@ async function findByName(env: Env, name: string, year: number, count: (calls: n
     if (!page) return 'none';
     film = page;
   }
-  return { film, chosen: several };
+  return { film, chosen };
 }
 
 /** The film of this number, or null when TMDB still lists it in a search but no longer has it. */
@@ -131,32 +176,42 @@ async function stillThere(env: Env, id: number) {
   }
 }
 
-/** Finds the film of a title and year, or says why there is none. */
-type Search = (name: string, year: number) => ReturnType<typeof findByName>;
+/** Finds the film that a row names, or says why there is none. */
+type Search = (film: NonNullable<ReturnType<typeof titled>>) => ReturnType<typeof findByName>;
 
 /**
  * Looks up each row, a few at a time, in their order, asking TMDB once for a name that several rows give. `found`
- * stops before the group of rows that could pass the calls of one request, and before the first row that TMDB was too
+ * stops before the first row that needs a call more than one request can make, and before the first row that TMDB was too
  * busy for: `retryAfter` then says how long to wait.
  */
 export async function findInOrder<T>(env: Env, rows: unknown[], find: (row: unknown, search: Search) => Promise<T>) {
   let calls = 0;
   const count = (more: number) => {
+    if (calls + more > callsPerRequest) throw new OutOfCalls();
     calls += more;
   };
   const searches = new Map<string, ReturnType<Search>>();
-  const search: Search = (name, year) => {
-    const key = `${year} ${plain(name)}`;
-    const asked = searches.get(key) ?? findByName(env, name, year, count);
+  /** The film the member chose: nothing to weigh. */
+  const picked = async (filmId: number) => {
+    count(1);
+    const film = await stillThere(env, filmId);
+    return film ? { film, chosen: false } : 'none';
+  };
+  const search: Search = ({ name, year, filmId }) => {
+    const key = filmId ? `#${filmId}` : `${year} ${plain(name)}`;
+    const asked = searches.get(key) ?? (filmId ? picked(filmId) : findByName(env, name, year, count));
     searches.set(key, asked);
     return asked;
   };
   const found: T[] = [];
   let retryAfter: number | undefined;
-  while (found.length < rows.length && retryAfter === undefined && calls + atOnce * callsPerName <= callsPerRequest) {
+  let full = false;
+  while (found.length < rows.length && retryAfter === undefined && !full && calls < callsPerRequest) {
     const group = rows.slice(found.length, found.length + atOnce).map((row) => find(row, search));
     for (const result of await Promise.allSettled(group)) {
       if (result.status === 'rejected') {
+        full = result.reason instanceof OutOfCalls;
+        if (full) break;
         if (!(result.reason instanceof TmdbBusy)) throw result.reason;
         retryAfter = result.reason.retryAfter;
         break;
@@ -171,7 +226,7 @@ export async function findInOrder<T>(env: Env, rows: unknown[], find: (row: unkn
  * Imports the first rows of the request. `processed` says how many are dealt with: fewer than sent when the calls of
  * one request are used up, or when TMDB has too many requests, and `retryAfter` then says how long to wait. `refused`
  * are the places of the rows left out, and of those without a date whose review could not be kept; `reasons` says why,
- * in the same order. `chosen` are the films taken among several of the same name, for the member to check.
+ * in the same order. `chosen` are the films taken without an exact match of their own, for the member to check.
  */
 export async function importRows(env: Env, memberId: string, body: Record<string, unknown>, now: number) {
   const { rows } = body;
@@ -179,7 +234,7 @@ export async function importRows(env: Env, memberId: string, body: Record<string
   const { found, retryAfter } = await findInOrder(env, rows, async (row, search) => {
     const values = checked(row, now);
     if (!values) return 'values';
-    const film = await search(values.name, values.year);
+    const film = await search(values);
     return typeof film === 'string' ? film : { ...film, values };
   });
 

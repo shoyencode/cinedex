@@ -28,12 +28,14 @@ describe('importRows', () => {
 
     const answer = await importRows({ DB: d1, TMDB_API_READ_TOKEN: 't' } as never, 'm', { rows }, now);
 
-    // Six calls for each row: the third group of three could go over 50, so it waits for the next request.
-    expect(answer).toEqual({ processed: 6, refused: [], reasons: [], chosen: [], retryAfter: undefined });
-    expect(fetch).toHaveBeenCalledTimes(36);
+    // A little-known film is looked for in the two later years too: the second group of rows runs out of calls, and
+    // the rows that did wait for the next request.
+    expect(answer).toMatchObject({ refused: [], reasons: [], retryAfter: undefined });
+    expect(answer.processed).toBe(3);
+    expect(fetch.mock.calls.length).toBeLessThanOrEqual(50);
     expect(queries).toHaveBeenCalledTimes(4);
     const count = 'SELECT COUNT(*) AS n FROM diary_entries e JOIN reviews r ON r.entry_id = e.id';
-    expect(read(count)).toEqual([{ n: 6 }]);
+    expect(read(count)).toEqual([{ n: 3 }]);
   });
 
   it('lists each review without a date that is not kept, and refuses an empty date that is not marked', async () => {
@@ -199,5 +201,58 @@ describe('importRows', () => {
       diary: [],
       reasons: ['several'],
     });
+  });
+
+  it('takes a film dated two years later, to be checked, and weighs only those released in the year', async () => {
+    const film = { id: 1, title: 'Reel', year: 2024, votes: 300, releases: [2022, 2024] };
+    expect(await importOne([film], 'Reel', 2022)).toEqual({ diary: [1], reasons: [], chosen: [1] });
+    const other = { id: 2, title: 'Reel', year: 2023, votes: 30 };
+    const first = { ...film, year: 2023, releases: [2022] };
+    expect(await importOne([first, other], 'Reel', 2022)).toEqual({ diary: [1], reasons: [], chosen: [] });
+    expect(await importOne([{ ...film, year: 2025 }], 'Reel', 2022)).toMatchObject({ reasons: ['none'] });
+  });
+
+  it('takes the only known film with a subtitle when none has the title itself, and says so', async () => {
+    const long = { id: 1, title: 'Salt Harbour: The Last Tide', year: 2025, votes: 500 };
+    const small = { id: 2, title: 'Salt Harbour - Making of', year: 2025, votes: 3 };
+    expect(await importOne([long, small], 'Salt Harbour', 2025)).toEqual({ diary: [1], reasons: [], chosen: [1] });
+    expect(await importOne([small], 'Salt Harbour', 2025)).toMatchObject({ reasons: ['none'] });
+    expect(await importOne([long, { ...long, id: 3 }], 'Salt Harbour', 2025)).toMatchObject({ reasons: ['several'] });
+    const exact = { id: 4, title: 'Salt Harbour', year: 2025, votes: 1 };
+    expect(await importOne([long, exact], 'Salt Harbour', 2025)).toMatchObject({ diary: [4] });
+  });
+
+  it('says a series when TMDB has one of that name and year and no film', async () => {
+    const series = [{ name: 'Night Shift', first_air_date: '2021-08-27' }];
+    const fetch = vi.fn(async (address: string) =>
+      Response.json({ results: new URL(address).pathname.endsWith('/search/tv') ? series : [] }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const { d1 } = testDatabase();
+    const env = { DB: d1, TMDB_API_READ_TOKEN: 't' } as never;
+    const rows = ['2021', '2019'].map((year) => ({
+      name: 'Night Shift',
+      year,
+      watchedOn: '2026-12-01',
+      rating: '',
+      review: '',
+    }));
+
+    expect(await importRows(env, 'm', { rows }, now)).toMatchObject({ reasons: ['series', 'none'] });
+  });
+
+  it('adds the film chosen by hand once, whatever the title and year of the row', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ id: 7, title: 'Chosen', release_date: '2001-05-04' }));
+    const { d1, rows: read } = testDatabase();
+    await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
+    const env = { DB: d1, TMDB_API_READ_TOKEN: 't' } as never;
+    const row = { name: 'Other', year: '', watchedOn: '2026-12-01', rating: '3', review: 'Seen.', filmId: 7 };
+
+    await importRows(env, 'm', { rows: [row] }, now);
+    const again = await importRows(env, 'm', { rows: [row, { ...row, filmId: 'x' }] }, now);
+
+    expect(again).toMatchObject({ refused: [1], reasons: ['values'], chosen: [] });
+    expect(read('SELECT film_id AS film, rating FROM diary_entries')).toEqual([{ film: 7, rating: 6 }]);
+    expect(read('SELECT body FROM reviews')).toEqual([{ body: 'Seen.' }]);
   });
 });
