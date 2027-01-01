@@ -105,25 +105,15 @@ export type ReviewedFilm = {
 
 /**
  * The films with a viewing of this member that has both a note and a review, the latest seen first. `raters` is how
- * many members rated each film, and `ratersAverage` the average of their own averages: one voice each, out of 10 as
- * ratings are in half-stars. A test account, which nobody sees, does not count.
+ * many members rated the film and `ratersAverage` the average of their own averages: triggers of the database keep
+ * them, so that showing a card never reads the ratings of the others.
  */
 export async function reviewedFilms(db: D1Database, memberId: string) {
-  const sql = `WITH mine AS (
-      SELECT e.film_id, MAX(e.watched_on) AS seen, MAX(e.created_at) AS added
-      FROM diary_entries e JOIN reviews r ON r.entry_id = e.id
-      WHERE e.member_id = ? AND e.rating IS NOT NULL GROUP BY e.film_id
-    ), voices AS (
-      SELECT film_id, AVG(rating) AS average FROM diary_entries
-      WHERE rating IS NOT NULL AND film_id IN (SELECT film_id FROM mine)
-        AND member_id NOT IN (SELECT id FROM members WHERE test_until IS NOT NULL)
-      GROUP BY film_id, member_id
-    ), ours AS (SELECT film_id, COUNT(*) AS raters, AVG(average) AS average FROM voices GROUP BY film_id)
-    SELECT f.tmdb_id AS tmdbId, f.title, f.release_date AS releaseDate, f.poster_path AS posterPath,
-      f.vote_count AS voteCount, f.vote_average AS voteAverage, COALESCE(ours.raters, 0) AS raters,
-      ours.average AS ratersAverage
-    FROM mine JOIN films f ON f.tmdb_id = mine.film_id LEFT JOIN ours ON ours.film_id = mine.film_id
-    ORDER BY mine.seen DESC NULLS LAST, mine.added DESC`;
+  const sql = `SELECT f.tmdb_id AS tmdbId, f.title, f.release_date AS releaseDate, f.poster_path AS posterPath,
+    f.vote_count AS voteCount, f.vote_average AS voteAverage, f.raters, f.raters_average AS ratersAverage
+    FROM diary_entries e JOIN reviews r ON r.entry_id = e.id
+    JOIN films f ON f.tmdb_id = e.film_id WHERE e.member_id = ? AND e.rating IS NOT NULL
+    GROUP BY f.tmdb_id ORDER BY MAX(e.watched_on) DESC NULLS LAST, MAX(e.created_at) DESC`;
   return (await db.prepare(sql).bind(memberId).all<ReviewedFilm>()).results;
 }
 

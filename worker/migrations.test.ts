@@ -30,9 +30,10 @@ test('the rating categories leave every existing row as it was', () => {
 });
 
 test.each([
-  ['0007_film_votes.sql', 'vote_count'],
-  ['0009_film_average.sql', 'vote_average'],
-])('%s leaves every existing film, rating and review as it was', (file, column) => {
+  ['0007_film_votes.sql', { vote_count: null }],
+  // The one rating already there is counted: 7 out of 10, by one member.
+  ['0009_film_average.sql', { vote_average: null, raters: 1, raters_average: 7 }],
+])('%s leaves every existing film, rating and review as it was', (file, added) => {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   const before = files.indexOf(file);
@@ -49,5 +50,5 @@ test.each([
   db.exec(readFileSync(new URL(file, folder), 'utf8'));
 
   expect(rows()).toEqual(kept);
-  expect(db.prepare('SELECT * FROM films').all()).toEqual(films.map((film) => ({ ...film, [column]: null })));
+  expect(db.prepare('SELECT * FROM films').all()).toEqual(films.map((film) => ({ ...film, ...added })));
 });

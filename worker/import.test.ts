@@ -83,7 +83,7 @@ describe('importRows', () => {
     expect(read('SELECT film_id AS film FROM diary_entries')).toEqual([{ film: 2 }]);
   });
 
-  it('saves the average and the votes of a film, new or already there', async () => {
+  it('saves the average and the votes of a film, new or already there, and counts its ratings', async () => {
     const film = (id: number) => ({ id, title: `Film ${id}`, release_date: '2001-05-04', vote_count: 60 });
     vi.stubGlobal('fetch', async (address: string) => {
       const id = Number(new URL(address).searchParams.get('query')?.slice(5));
@@ -92,12 +92,22 @@ describe('importRows', () => {
     const { d1, rows: read } = testDatabase();
     await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
     await d1.prepare("INSERT INTO films (tmdb_id, title, vote_count, fetched_at) VALUES (1, 'Film 1', 9, 0)").run();
-    const row = { year: '2001', watchedOn: '2026-03-12', rating: '', review: '' };
-    const rows = [1, 2].map((id) => ({ ...row, name: `Film ${id}` }));
+    // Film 1 was seen that day without a rating: the import fills it. Film 2 is a new viewing.
+    await d1
+      .prepare(
+        "INSERT INTO diary_entries (id, member_id, film_id, watched_on, source, created_at) VALUES ('e', 'm', 1, '2026-03-12', 'app', 0)",
+      )
+      .run();
+    const row = { year: '2001', watchedOn: '2026-03-12', review: '' };
+    const rows = [1, 2].map((id) => ({ ...row, name: `Film ${id}`, rating: String(id + 2) }));
 
     await importRows({ DB: d1, TMDB_API_READ_TOKEN: 't' } as never, 'm', { rows }, now);
 
-    const saved = 'SELECT tmdb_id AS id, vote_count AS votes, vote_average AS average FROM films ORDER BY tmdb_id';
-    expect(read(saved)).toEqual([1, 2].map((id) => ({ id, votes: 60, average: 7.199 })));
+    const saved = `SELECT tmdb_id AS id, vote_count AS votes, vote_average AS average, raters, raters_average AS ours
+      FROM films ORDER BY tmdb_id`;
+    expect(read(saved)).toEqual([
+      { id: 1, votes: 60, average: 7.199, raters: 1, ours: 6 },
+      { id: 2, votes: 60, average: 7.199, raters: 1, ours: 8 },
+    ]);
   });
 });
