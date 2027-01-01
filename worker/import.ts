@@ -1,6 +1,6 @@
 // The import of a Letterboxd export: finds the film of each row, then adds the viewings.
 import { Refused } from './auth/refused';
-import { type Imported, importViewings } from './data/import';
+import { type Imported, importViewings, reviewsOfFilms } from './data/import';
 import { halfStars, reviewLength, watchedDate } from './diary';
 import type { Env } from './env';
 import { filmFromTmdb, searchTmdb, TmdbBusy, type TmdbFilm } from './tmdb';
@@ -26,7 +26,8 @@ function checked(row: Record<string, unknown>, now: number) {
     return {
       name: name.trim(),
       year: Number(year),
-      watchedOn: watchedDate(row.watchedOn, now),
+      // Only a row marked as undated may lack a date.
+      watchedOn: row.undated === true && row.watchedOn === '' ? null : watchedDate(row.watchedOn, now),
       rating: halfStars(row.rating),
       review: review.trim() ? review : '',
     };
@@ -71,7 +72,8 @@ async function stillThere(env: Env, id: number) {
 
 /**
  * Imports the first rows of the request. `processed` says how many are dealt with: fewer than sent when TMDB has too
- * many requests, and `retryAfter` then says how long to wait. `refused` are the places of the rows left out.
+ * many requests, and `retryAfter` then says how long to wait. `refused` are the places of the rows left out, and of
+ * those without a date whose review could not be kept.
  */
 export async function importRows(env: Env, memberId: string, body: Record<string, unknown>, now: number) {
   const { rows } = body;
@@ -91,6 +93,7 @@ export async function importRows(env: Env, memberId: string, body: Record<string
   // One viewing per film and day: the first value stays, a later row only fills what is missing.
   const viewings = new Map<string, Imported>();
   const refused: number[] = [];
+  const undatedReviews: { index: number; filmId: number; body: string }[] = [];
   let processed = 0;
   let retryAfter: number | undefined;
   while (processed < rows.length && retryAfter === undefined) {
@@ -106,6 +109,9 @@ export async function importRows(env: Env, memberId: string, body: Record<string
         const key = `${film.tmdbId} ${values.watchedOn}`;
         const first = viewings.get(key);
         films.set(film.tmdbId, film);
+        if (values.watchedOn === null && values.review) {
+          undatedReviews.push({ index: processed, filmId: film.tmdbId, body: values.review });
+        }
         viewings.set(key, {
           id: first?.id ?? crypto.randomUUID(),
           filmId: film.tmdbId,
@@ -117,6 +123,18 @@ export async function importRows(env: Env, memberId: string, body: Record<string
       processed += 1;
     }
   }
-  if (viewings.size) await importViewings(env.DB, memberId, [...films.values()], [...viewings.values()], now);
+  // Dated viewings first: a viewing without a date is only added for a film that the diary still does not have.
+  const all = [...viewings.values()];
+  for (const group of [all.filter((v) => v.watchedOn !== null), all.filter((v) => v.watchedOn === null)]) {
+    if (group.length) await importViewings(env.DB, memberId, [...films.values()], group, now);
+  }
+  if (undatedReviews.length) {
+    const ids = undatedReviews.map((review) => review.filmId);
+    const kept = await reviewsOfFilms(env.DB, memberId, ids);
+    // A review is lost when no viewing of its film holds its text.
+    for (const { index, filmId, body } of undatedReviews) {
+      if (!kept.some((one) => one.filmId === filmId && one.body.trim() === body.trim())) refused.push(index);
+    }
+  }
   return { processed, refused, retryAfter };
 }

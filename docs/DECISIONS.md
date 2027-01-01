@@ -2,6 +2,7 @@
 
 One line per choice, newest first: date, choice, reason, how to go back.
 
+- 2026-12-31: a film rated or seen on Letterboxd without a date is a viewing with no date, only if the diary has no viewing of that film (issue #47). It means « seen at some point »: statistics, rewatch counts and per-month views must not count it as an extra viewing. A deleted one comes back with the next import if no other viewing of the film remains. To go back, delete the viewings of origin `letterboxd` with no date, and change `readArchive` in `src/letterboxd.ts`.
 - 2026-12-31: the scheduled task runs every hour, not once a day. At 20 films a day, more than about 400 films saved the same day, as after a large import, were cleared before being fetched again; hourly it renews 9,600 in the same 20 days, with the same single schedule and within the 50 calls of a run.
 - 2026-12-30: a share link of categories holds them itself, after `#`, and nothing is stored for it (issue #38): no table, no data, and it does not expire. It takes 50 categories at most, far above what a member makes, so that a written link cannot add thousands. The seven proposed categories are written in the code. To change them, `src/proposals.ts`; the limit, `sharedAtMost` in `worker/category-rules.ts`.
 - 2026-12-30: cards are read from the diary, never stored, so they add no member data and a change of TMDB's figure changes the rarity. The collection never calls TMDB; the scheduled task fetches missing numbers of votes. To change the thresholds, `rarities` in `worker/cards.ts`.

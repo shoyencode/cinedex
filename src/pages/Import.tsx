@@ -6,7 +6,7 @@ import { ZipError } from '../zip';
 type Answer = { processed: number; refused: number[]; retryAfter?: number };
 
 /** How far an import is. `refused` are the rows that did not reach the diary. */
-type Progress = { done: number; total: number; refused: Row[]; waiting: boolean };
+type Progress = { done: number; total: number; refused: Row[]; waiting: boolean; undated?: boolean };
 
 // How many times in a row TMDB may refuse everything before the import stops.
 const patience = 5;
@@ -20,12 +20,14 @@ const refusedZip = {
   files: "Ce .zip contient trop de fichiers pour un export de Letterboxd : rien n'a été ajouté.",
   size: "Ce .zip est trop gros pour un export de Letterboxd : rien n'a été ajouté.",
 };
+const noDiary = "Le .zip n'a pas de diary.csv : les films de ratings.csv et watched.csv ne sont pas importés.";
 const again = "Relancez l'import du même fichier : rien ne sera ajouté deux fois.";
 
 export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
   const [progress, setProgress] = useState<Progress>();
   const [running, setRunning] = useState(false);
   const [zipped, setZipped] = useState(false);
+  const [skipped, setSkipped] = useState(false);
   const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const left = useRef(false);
@@ -56,7 +58,8 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       setProgress({ done, total: rows.length, refused: [...refused], waiting: true });
       await new Promise((resolve) => setTimeout(resolve, (answer.retryAfter as number) * 1000));
     }
-    setProgress({ done, total: rows.length, refused, waiting: false });
+    const undated = rows.some((row) => row.undated && !refused.includes(row));
+    setProgress({ done, total: rows.length, refused, waiting: false, undated });
   }
 
   async function submit(event: FormEvent) {
@@ -70,7 +73,9 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       const zip = /\.zip$/i.test(chosen.name);
       setZipped(zip);
       // Everything is read before anything is sent.
-      const rows = zip ? await readArchive(chosen) : readExport(await chosen.text().catch(() => ''));
+      const archive = zip ? await readArchive(chosen) : undefined;
+      setSkipped(!!archive?.skipped);
+      const rows = zip ? archive?.rows : readExport(await chosen.text().catch(() => ''));
       if (rows) await send(rows);
       else setError(zip ? empty : unreadable);
     } catch (failure) {
@@ -88,6 +93,10 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
   if (finished) {
     const added = progress.total - progress.refused.length;
     status = `Import terminé : ${added} sur ${progress.total} lignes dans votre journal.`;
+    if (progress.undated) {
+      status += ' Les films sans date qui manquaient à votre journal sont à la fin, en « Date inconnue ».';
+    }
+    if (skipped) status += ` ${noDiary}`;
   } else if (running && progress) {
     const wait = progress.waiting ? "TMDB est très sollicité, l'import reprend tout seul. " : '';
     status = `${wait}${progress.done} sur ${progress.total} lignes traitées. Restez sur cette page.`;
@@ -108,6 +117,10 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
         sont envoyés. Les dossiers «&nbsp;deleted&nbsp;» et «&nbsp;orphaned&nbsp;» du .zip ne sont pas importés.
         Importer deux fois n'ajoute rien en double.
       </p>
+      <p className="muted">
+        Du .zip, les films notés ou vus sans date s'ajoutent aussi, sans date, s'ils manquent à votre journal. Les
+        autres membres les voient comme le reste de votre journal.
+      </p>
       <form onSubmit={submit}>
         <label>
           Fichier diary.csv ou reviews.csv, ou le .zip de Letterboxd
@@ -122,18 +135,13 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       )}
       <p role="status">{status}</p>
       {error && <p role="alert">{error}</p>}
-      {finished && zipped && (
-        <p>
-          Pas encore importés : les films notés ou vus sans date et votre liste à voir. Ni les j’aime, les listes et les
-          commentaires.
-        </p>
-      )}
+      {finished && zipped && <p>Pas importés : votre liste à voir, les j’aime, les listes et les commentaires.</p>}
       {finished && progress.refused.length > 0 && (
         <>
           <h2 id="refused">Lignes non importées</h2>
           <p className="muted">
-            Film introuvable ou ambigu, date de visionnage absente, ou ligne refusée par le journal. Ajoutez-les à la
-            main si besoin.
+            Film introuvable ou ambigu, date de visionnage absente, critique sans date qui n'a pas pu être gardée, ou
+            ligne refusée par le journal. Ajoutez-les à la main si besoin.
           </p>
           <ul className="refused" aria-labelledby="refused">
             {progress.refused.map((row, index) => (

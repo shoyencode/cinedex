@@ -17,8 +17,9 @@ export function Privacy() {
       </p>
       <p>
         Les affiches sont chargées directement depuis TMDB, qui voit l'adresse IP de votre appareil. Le texte de vos
-        recherches, et les titres d'un import Letterboxd, lui sont transmis sans votre nom. Du fichier importé, cinedex
-        ne reçoit que les titres, les années, les dates, les notes et les critiques, et n'en garde pas de copie.
+        recherches, et les titres d'un import Letterboxd, lui sont transmis sans votre nom. Du .zip, votre appareil ne
+        lit que diary.csv, reviews.csv, ratings.csv et watched.csv. Du fichier importé, cinedex ne reçoit que les
+        titres, les années, les dates, les notes et les critiques, et n'en garde pas de copie.
       </p>
       <h2>Vos droits</h2>
       <p>

@@ -33,6 +33,20 @@ describe('importRows', () => {
     expect(read(count)).toEqual([{ n: 16 }]);
   });
 
+  it('lists each review without a date that is not kept, and refuses an empty date that is not marked', async () => {
+    const results = [{ id: 1, title: 'Film', release_date: '2001-05-04' }];
+    vi.stubGlobal('fetch', async () => Response.json({ results }));
+    const { d1, rows: read } = testDatabase();
+    const env = { DB: d1, TMDB_API_READ_TOKEN: 't' } as never;
+    await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
+    const row = { name: 'Film', year: '2001', watchedOn: '', rating: '', review: '' };
+
+    expect((await importRows(env, 'm', { rows: [row] }, now)).refused).toEqual([0]);
+    const rows = ['One.\n', 'Two.'].map((review) => ({ ...row, review, undated: true }));
+    expect((await importRows(env, 'm', { rows }, now)).refused).toEqual([1]);
+    expect(read('SELECT watched_on AS day FROM diary_entries')).toEqual([{ day: null }]);
+  });
+
   it('gives a note that behaves like one set by hand: scores replace it, clearing them gives it back', async () => {
     const results = [{ id: 1, title: 'Film', release_date: '2001-05-04' }];
     vi.stubGlobal('fetch', async () => Response.json({ results }));
