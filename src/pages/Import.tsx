@@ -1,24 +1,30 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { post, sentence, sessionIsStale } from '../api';
 import { nextChunk, type Row, readArchive, readExport } from '../letterboxd';
+import { Poster } from '../Poster';
 import { ZipError } from '../zip';
 
-type Answer = { processed: number; refused: number[]; retryAfter?: number };
+type Reason = 'none' | 'several' | 'values' | 'review';
+type Film = { id: number; title: string; year: number | null; poster: string | null };
+type Answer = { processed: number; refused: number[]; reasons: Reason[]; chosen: Film[]; retryAfter?: number };
 
-type Listed = Pick<Row, 'name' | 'year'>;
+type Listed = Pick<Row, 'name' | 'year' | 'undated'>;
+type Refused = { row: Listed; reason: Reason };
 
 /**
  * How far an import is. `viewings` rows go to the diary and `toSee` to the list of films to see; `refused` and
- * `missed` are those that did not reach them.
+ * `missed` are those that did not reach them, `chosen` and `chosenToSee` the films of each that have namesakes.
  */
 type Progress = {
   done: number;
   viewings: number;
   toSee: number;
-  refused: Row[];
-  missed: Listed[];
+  refused: Refused[];
+  missed: Refused[];
   waiting: boolean;
   undated?: boolean;
+  chosen?: Film[];
+  chosenToSee?: Film[];
 };
 
 // How many times in a row TMDB may refuse everything before the import stops.
@@ -33,6 +39,13 @@ const refusedZip = {
   files: "Ce .zip contient trop de fichiers pour un export de Letterboxd : rien n'a été ajouté.",
   size: "Ce .zip est trop gros pour un export de Letterboxd : rien n'a été ajouté.",
 };
+const reasons = {
+  none: 'aucun film de ce titre et de cette année sur TMDB.',
+  several: 'plusieurs films ont ce titre et cette année, et rien ne dit lequel vous avez vu.',
+  values: "l'année, la date, la note ou la critique manque ou n'est pas acceptée par le journal.",
+  review: "sa critique sans date n'a pas pu être gardée.",
+};
+const noTitle = "le titre ou l'année manque ou n'est pas accepté.";
 const noDiary = "Le .zip n'a pas de diary.csv : les films de ratings.csv et watched.csv ne sont pas importés.";
 const again = "Relancez l'import du même fichier : rien ne sera ajouté deux fois.";
 
@@ -53,22 +66,27 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
   }, []);
 
   async function send(rows: Row[], toSee: Listed[]) {
-    const refused: Row[] = [];
-    const missed: Listed[] = [];
+    const refused: Refused[] = [];
+    const missed: Refused[] = [];
+    const chosen = new Map<number, Film>();
+    const chosenToSee = new Map<number, Film>();
     let before = 0;
-    const show = (done: number, waiting: boolean, undated?: boolean) => {
+    const show = (done: number, waiting: boolean, end?: Pick<Progress, 'undated' | 'chosen' | 'chosenToSee'>) => {
       const counts = { viewings: rows.length, toSee: toSee.length, refused: [...refused], missed: [...missed] };
-      setProgress({ done, waiting, undated, ...counts });
+      setProgress({ done, waiting, ...counts, ...end });
     };
     // Each list has its own address: a film to see is never a viewing.
-    async function sendList<T extends Listed>(address: string, list: T[], left_out: T[]) {
+    async function sendList(address: string, list: Listed[], leftOut: Refused[], namesakes: Map<number, Film>) {
       let done = 0;
       let refusals = 0;
       while (done < list.length && !left.current) {
         show(before + done, refusals > 0);
         const chunk = list.slice(done, done + nextChunk(list, done));
         const answer = await post<Answer>(address, { rows: chunk });
-        for (const index of answer.refused) left_out.push(chunk[index] as T);
+        answer.refused.forEach((index, at) => {
+          leftOut.push({ row: chunk[index] as Listed, reason: answer.reasons[at] as Reason });
+        });
+        for (const film of answer.chosen) namesakes.set(film.id, film);
         done += answer.processed;
         if (answer.retryAfter === undefined) {
           refusals = 0;
@@ -81,13 +99,14 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       }
       before += done;
     }
-    await sendList('/api/import', rows, refused);
-    await sendList('/api/watchlist', toSee, missed);
-    show(
-      before,
-      false,
-      rows.some((row) => row.undated && !refused.includes(row)),
-    );
+    await sendList('/api/import', rows, refused, chosen);
+    await sendList('/api/watchlist', toSee, missed, chosenToSee);
+    const out = new Set(refused.map(({ row }) => row));
+    show(before, false, {
+      undated: rows.some((row) => row.undated && !out.has(row)),
+      chosen: [...chosen.values()],
+      chosenToSee: [...chosenToSee.values()],
+    });
   }
 
   async function submit(event: FormEvent) {
@@ -117,6 +136,12 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
   }
 
   const finished = !running && !error && progress;
+  const checks = finished
+    ? [
+        ...(progress.chosen ?? []).map((film) => ({ film, toSee: false })),
+        ...(progress.chosenToSee ?? []).map((film) => ({ film, toSee: true })),
+      ]
+    : [];
   let status = '';
   if (finished) {
     const added = progress.viewings - progress.refused.length;
@@ -168,20 +193,48 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
       <p role="status">{status}</p>
       {error && <p role="alert">{error}</p>}
       {finished && zipped && <p>Pas importés : les j’aime, les listes et les commentaires.</p>}
+      {finished && checks.length > 0 && (
+        <>
+          <h2 id="chosen">Films à vérifier</h2>
+          <p className="muted">
+            D'autres films ont le même titre et la même année : le plus connu, de loin, a été choisi. Si ce n'est pas le
+            vôtre,
+            {progress.chosen?.length ? ' supprimez-le de votre journal et ajoutez le bon à la main.' : ' retirez-le.'}
+            {!!progress.chosen?.length && !!progress.chosenToSee?.length && (
+              <> Un film de la liste à voir se retire de « Films à voir ».</>
+            )}
+          </p>
+          <ul className="chosen" aria-labelledby="chosen">
+            {checks.map(({ film, toSee }) => (
+              <li key={`${film.id} ${toSee}`}>
+                <Poster address={film.poster} />
+                <span>
+                  {film.year ? `${film.title} (${film.year})` : film.title}
+                  {toSee && <span className="muted"> · liste à voir</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {finished && progress.refused.length + progress.missed.length > 0 && (
         <>
           <h2 id="refused">Lignes non importées</h2>
           <p className="muted">
-            Film introuvable ou ambigu, année ou date de visionnage absente, critique sans date qui n'a pas pu être
-            gardée, ou ligne refusée par le journal. Ajoutez à la main ceux que vous avez vus, si besoin.
+            {progress.missed.length
+              ? 'Ajoutez à la main ceux que vous avez vus, si besoin.'
+              : 'Ajoutez-les à la main si besoin.'}
           </p>
           <ul className="refused" aria-labelledby="refused">
-            {[...progress.refused, ...progress.missed].map((row, index) => (
+            {[...progress.refused, ...progress.missed].map(({ row, reason }, index) => (
               // The list is shown once and never reordered, and two rows may be the same.
               // biome-ignore lint/suspicious/noArrayIndexKey: see above
               <li key={index}>
                 <span>{row.year ? `${row.name} (${row.year})` : row.name}</span>
                 {index >= progress.refused.length && <span className="muted"> · liste à voir</span>}
+                <span className="muted">
+                  {` : ${index >= progress.refused.length && reason === 'values' ? noTitle : reasons[reason]}`}
+                </span>
               </li>
             ))}
           </ul>

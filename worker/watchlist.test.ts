@@ -3,6 +3,7 @@ import { respond } from './api';
 import { openSession } from './auth/session';
 import type { Env } from './env';
 import { testDatabase } from './test-db';
+import { importToSee } from './watchlist';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -40,4 +41,54 @@ it('writes only to the list of who is signed in, whatever the request names', as
   expect(await send('watchlist/1/delete')).toBe(200);
   expect(lists()).toEqual([{ member: 'other', film: 1 }]);
   expect(await send('watchlist/other')).toBe(404);
+});
+
+/** A database with one member, and what the TMDB of a test is asked. */
+async function setUp(search: (title: string, year: number) => object[]) {
+  const fetch = vi.fn(async (address: string) => {
+    const { pathname, searchParams } = new URL(address);
+    if (!pathname.includes('search')) return Response.json({}, { status: 404 });
+    return Response.json({
+      results: search(searchParams.get('query') ?? '', Number(searchParams.get('primary_release_year'))),
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const { d1, rows } = testDatabase();
+  await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
+  return { env: { DB: d1, TMDB_API_READ_TOKEN: 't' } as unknown as Env, fetch, rows };
+}
+
+const film = (id: number, title: string, votes: number) => ({
+  id,
+  title,
+  release_date: '2001-05-04',
+  vote_count: votes,
+});
+
+it('says why a film is left out, and which one was chosen among namesakes', async () => {
+  const known: Record<string, object[]> = {
+    Known: [film(1, 'Known', 5000), film(2, 'Known', 3)],
+    Twins: [film(3, 'Twins', 500), film(4, 'Twins', 400)],
+  };
+  const { env, rows } = await setUp((title, year) => (year === 2001 ? (known[title] ?? []) : []));
+  const sent = ['Known', 'Twins', 'Nobody', ''].map((name) => ({ name, year: '2001' }));
+
+  const answer = await importToSee(env, 'm', { rows: sent }, now);
+
+  expect(answer).toMatchObject({ processed: 4, refused: [1, 2, 3], reasons: ['several', 'none', 'values'] });
+  expect(answer.chosen.map((one) => one.id)).toEqual([1]);
+  expect(rows('SELECT film_id AS film FROM watchlist')).toEqual([{ film: 1 }]);
+});
+
+it('leaves to the next request the rows that could pass the calls of one', async () => {
+  // Nothing is found: each name costs its two years in both languages.
+  const { env, fetch } = await setUp(() => []);
+  const sent = Array.from({ length: 16 }, (_, at) => ({ name: `Film ${at}`, year: '2001' }));
+
+  const answer = await importToSee(env, 'm', { rows: sent }, now);
+
+  expect(fetch.mock.calls.length).toBeLessThanOrEqual(50);
+  expect(answer.processed).toBeGreaterThan(0);
+  expect(answer.processed).toBeLessThan(16);
+  expect(answer.retryAfter).toBeUndefined();
 });
