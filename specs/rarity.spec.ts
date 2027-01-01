@@ -175,12 +175,15 @@ test('The scheduled task fetches missing and old averages, and clears those it c
     await task.rows(add, 900001, lighthouse, null, 150, Date.now() - day);
     // Fetched more than 5 months ago, with an average that is no longer right.
     await task.rows(add, 900002, midnight, 9.9, 12_000, Date.now() - 151 * day);
-    // A film that TMDB cannot give, more than 170 days old.
-    await task.rows(add, 1, 'Gone', 7, 5000, Date.now() - 171 * day);
     await task.run();
     expect(await average(900001), 'average of the very rare film').toBeGreaterThanOrEqual(8);
     expect(await average(900002), 'average of the common film').toBeLessThan(6.5);
-    expect(await average(1), 'average of the film that is gone').toBeNull();
+
+    // Films that TMDB cannot give, more of them than one run asks for: none keeps its average after 170 days.
+    for (let id = 1; id <= 25; id += 1) await task.rows(add, id, `Gone ${id}`, 7, 5000, Date.now() - 171 * day);
+    await task.run();
+    const kept = await task.rows('SELECT tmdb_id FROM films WHERE tmdb_id <= 25 AND vote_average IS NOT NULL');
+    expect(kept).toEqual([]);
   } finally {
     await task.stop();
   }

@@ -28,10 +28,12 @@ export function halfStars(value: unknown) {
   return halves;
 }
 
-function viewing(body: Record<string, unknown>, now: number) {
+/** `undated`: the viewing changed has no date, and may stay so. */
+function viewing(body: Record<string, unknown>, now: number, undated = false) {
   const review = typeof body.review === 'string' ? body.review.trim() : '';
   if (review.length > reviewLength) throw new Refused(400, 'review');
-  return { watchedOn: watchedDate(body.watchedOn, now), rating: halfStars(body.rating), review };
+  const watchedOn = undated && body.watchedOn === '' ? null : watchedDate(body.watchedOn, now);
+  return { watchedOn, rating: halfStars(body.rating), review };
 }
 
 /** The scores a request sets, in half-stars; null removes one. */
@@ -141,7 +143,7 @@ export async function changeViewing(
   now: number,
 ) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
-  const values = viewing(body, now);
+  const values = viewing(body, now, entry.watchedOn === null);
   const sent = sentScores(body);
   const { genreIds } = entry;
   const { note, writes } = await scored(

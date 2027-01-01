@@ -1132,6 +1132,22 @@ label.choice {
   border-radius: var(--radius-pill);
 }
 
+/* The films to see: each poster, with its title, year and way off the list. */
+.to-see li {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space) / 4);
+  overflow-wrap: anywhere;
+}
+
+.to-see p {
+  margin: 0;
+}
+
+.to-see button {
+  margin-top: auto;
+}
+
 /* The import of a Letterboxd export. */
 .import form {
   display: flex;
@@ -1155,15 +1171,29 @@ label.choice {
   accent-color: var(--accent);
 }
 
-.refused {
+.refused,
+.chosen {
   padding: 0;
   list-style: none;
 }
 
-.refused li {
+.refused li,
+.chosen li {
   padding: calc(var(--space) / 2) 0;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+
+.chosen li {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  align-items: center;
+  gap: var(--space);
+}
+
+.chosen .poster {
+  font-size: 0.6rem;
+  text-align: center;
 }
 
 /* The form of a viewing has no bar on a phone: its own button leads back. While it loads or fails, the bar stays. */

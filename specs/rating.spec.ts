@@ -16,6 +16,8 @@ async function box(target: Locator) {
   return (await target.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
 }
 
+const save = saveToDiary;
+
 test('A member sets every rating in half stars with two buttons large enough for a finger', async ({ page }) => {
   await join(page);
   await openNewViewing(page, lighthouse);
@@ -33,7 +35,7 @@ test('A member sets every rating in half stars with two buttons large enough for
   await raise(page).click({ force: true });
   await expectRating(page, '5 sur 5');
   await lower(page).click();
-  await saveToDiary(page);
+  await save(page);
   await expect(entries(page)).toContainText(['4,5 / 5']);
 });
 
@@ -58,7 +60,7 @@ test.describe('on a touch screen', () => {
       await stars(page).tap({ position: { x: width * position, y: height / 2 } });
       await expectRating(page, text);
     }
-    await saveToDiary(page);
+    await save(page);
     await expect(entries(page)).toContainText(['3,5 / 5']);
   });
 });
@@ -117,7 +119,7 @@ test('A member finds the rating of a viewing on its stars and can remove it', as
   await expectRating(page, '4,5 sur 5');
   await stars(page).press('Home');
   await expectRating(page, 'Sans note');
-  await saveToDiary(page);
+  await save(page);
 
   await page.reload();
   await expect(entries(page)).toContainText(['Sans note']);

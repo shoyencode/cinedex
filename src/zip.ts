@@ -95,15 +95,18 @@ async function unpack(zip: Blob, file: Listed, limit: number) {
   return bytes;
 }
 
-/** The text of each of these files that the .zip holds, in their order. Throws a ZipError. */
+/** The text of each of these files, in their order: undefined for one the .zip does not hold. Throws a ZipError. */
 export async function readZip(zip: Blob, paths: string[]) {
   try {
     const files = await directory(zip);
-    const texts: string[] = [];
+    const texts: (string | undefined)[] = [];
     let left = maxBytes;
     for (const path of paths) {
       const file = files.get(path);
-      if (!file) continue;
+      if (!file) {
+        texts.push(undefined);
+        continue;
+      }
       const bytes = await unpack(zip, file, left);
       left -= bytes.length;
       texts.push(new TextDecoder().decode(bytes));

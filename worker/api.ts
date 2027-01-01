@@ -13,6 +13,7 @@ import {
 } from './categories';
 import type { Member } from './data/accounts';
 import { listPasskeys } from './data/devices';
+import { removeFromWatchlist } from './data/watchlist';
 import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from './diary';
 import type { Env } from './env';
 import { filmPage, reviewsOf } from './film-page';
@@ -21,6 +22,7 @@ import { importRows } from './import';
 import { members, profile } from './members';
 import { popularFilms, searchFilms } from './search';
 import { shown } from './tmdb';
+import { importToSee, toSee } from './watchlist';
 
 type Handler = (member: Member) => unknown;
 
@@ -76,6 +78,15 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
     case 'POST import':
       // Longer than other requests: it holds several reviews.
       return async (member) => importRows(env, member.id, await readBody(request, 40_000), now);
+    case 'GET watchlist':
+      return async (member) => ({ films: await toSee(env, member.id, now) });
+    case 'POST watchlist':
+      return async (member) => importToSee(env, member.id, await readBody(request, 40_000), now);
+    case 'POST watchlist :id delete':
+      return async (member) => {
+        await removeFromWatchlist(env.DB, member.id, Number(id));
+        return {};
+      };
     case 'POST entries':
       return async (member) => addViewing(env, member.id, await readBody(request), now);
     case 'POST entries :id':
