@@ -1,4 +1,13 @@
 [
+  "A film TMDB dates up to two years later is taken when released in the year of the file, and listed to check",
+  "A film under a longer title is taken when none has the title of the file, and listed to check",
+  "A film to see that several answer asks which one the member wants to see",
+  "A film left out because several answer can be chosen, with its date, note and review",
+  "A film chosen twice by hand adds nothing twice",
+  "A film to see left out, even without a year, can be chosen for the watchlist",
+  "A film with nothing found offers a search by title, which says when it finds nothing or fails",
+  "A film left out can be chosen with the keyboard, on an accessible screen",
+  "A series is named as one, and a film of that name comes first",
   "A film of the search or of the popular films opens its page, and the way back finds the list",
   "The page of a film gives its overall rating with its source, and the average of the members",
   "The page of a film names the rarity of the card to earn",
