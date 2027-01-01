@@ -35,13 +35,30 @@ type Found = Review & { authorId: string; author: string };
 const authors = `SELECT id, display_name AS name FROM members WHERE ${visible}`;
 const signed = 'e.id, e.rating, r.body AS text, m.id AS authorId, m.name AS author';
 
-/** All those of the friends of `viewer`, who come first on the page: read friend by friend, never the whole film. */
-export async function friendsReviews(db: D1Database, filmId: number, viewer: string) {
-  const sql = `SELECT ${signed} FROM (${friendIds}) friend
-    CROSS JOIN diary_entries e INDEXED BY diary_entries_film ON e.film_id = ?2 AND e.member_id = friend.id
+/**
+ * The viewings of all the reviews of the friends of `viewer`, who come first on the page, the latest first. Read friend
+ * by friend from the index alone: neither the ratings of the others nor the texts are opened. Sorted here: a sort by
+ * the database reads every row a second time.
+ */
+export async function friendsReviewIds(db: D1Database, filmId: number, viewer: string) {
+  const sql = `SELECT e.id, e.watched_on AS watchedOn, e.created_at AS createdAt FROM (${friendIds}) friend
+    CROSS JOIN diary_entries e INDEXED BY diary_entries_friends ON e.film_id = ?2 AND e.member_id = friend.id
+    WHERE e.reviewed = 1`;
+  type Seen = { id: string; watchedOn: string | null; createdAt: number };
+  const { results } = await db.prepare(sql).bind(viewer, filmId).all<Seen>();
+  // The order of `latest`: a viewing without a date is the oldest.
+  const date = ({ watchedOn }: Seen) => watchedOn ?? '';
+  results.sort((a, b) => (date(a) === date(b) ? b.createdAt - a.createdAt : date(a) < date(b) ? 1 : -1));
+  return results.map(({ id }) => id);
+}
+
+/** The reviews of these viewings that `viewer` may see, in the order given. */
+export async function reviewsOfEntries(db: D1Database, viewer: string, ids: string[]) {
+  const sql = `SELECT ${signed} FROM json_each(?2) wanted
+    CROSS JOIN diary_entries e ON e.id = wanted.value
     CROSS JOIN (${authors}) m ON m.id = e.member_id
-    CROSS JOIN reviews r ON r.entry_id = e.id ${latest}`;
-  return (await db.prepare(sql).bind(viewer, filmId).all<Found>()).results;
+    CROSS JOIN reviews r ON r.entry_id = e.id ORDER BY wanted.key`;
+  return (await db.prepare(sql).bind(viewer, JSON.stringify(ids)).all<Found>()).results;
 }
 
 /** Those of the other members that `viewer` may see, friends apart, `count` at most from the one at `from` on. */

@@ -1,7 +1,7 @@
 // The page of a film: its ratings, the card it can earn, and what the members wrote about it.
 import { Refused } from './auth/refused';
 import { overallOf, rarityOf } from './cards';
-import { friendsReviews, othersReviews, ownReviews, type Review, ratingsOf } from './data/reviews';
+import { friendsReviewIds, othersReviews, ownReviews, type Review, ratingsOf, reviewsOfEntries } from './data/reviews';
 import type { Env } from './env';
 import { knownFilm } from './films';
 import { shown } from './tmdb';
@@ -24,9 +24,11 @@ const withStars = <T extends Pick<Review, 'rating'>>(review: T) => ({
 export async function reviewsOf(env: Env, filmId: number, viewer: string, from: number) {
   if (!Number.isSafeInteger(from) || from < 0) throw new Refused(400, 'from');
   // One more than shown says whether others follow.
-  const friends = await friendsReviews(env.DB, filmId, viewer);
-  const first = friends.slice(from, from + reviewsAtOnce + 1).map((review) => ({ ...review, friend: true }));
-  const room = reviewsAtOnce + 1 - first.length;
+  const friends = await friendsReviewIds(env.DB, filmId, viewer);
+  const shownIds = friends.slice(from, from + reviewsAtOnce + 1);
+  const ofFriends = shownIds.length ? await reviewsOfEntries(env.DB, viewer, shownIds) : [];
+  const first = ofFriends.map((review) => ({ ...review, friend: true }));
+  const room = reviewsAtOnce + 1 - shownIds.length;
   const rest = room ? await othersReviews(env.DB, filmId, viewer, Math.max(0, from - friends.length), room) : [];
   const found = [...first, ...rest.map((review) => ({ ...review, friend: false }))];
   return { reviews: found.slice(0, reviewsAtOnce).map(withStars), more: found.length > reviewsAtOnce };

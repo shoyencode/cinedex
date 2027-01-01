@@ -53,6 +53,21 @@ test('two requests that cross make one friendship, and a deleted account leaves 
   expect(rows('SELECT * FROM friendships')).toEqual([]);
 });
 
+test('the reviews of friends are the latest seen first, those without a date last', async () => {
+  const { env, d1 } = await setUp('me', 'a', 'b', 'c');
+  for (const [id, day] of [
+    ['a', '2026-01-02'],
+    ['b', '2026-01-03'],
+    ['c', '2026-01-04'],
+  ] as const) {
+    await addViewing(env, id, { filmId: film, watchedOn: day, rating: '', review: id }, now);
+    await ask(env, id, 'me', now);
+    await accept(env, 'me', id, now);
+  }
+  await d1.prepare("UPDATE diary_entries SET watched_on = NULL WHERE member_id = 'c'").run();
+  expect((await reviewsOf(env, film, 'me', 0)).reviews.map((review) => review.text)).toEqual(['b', 'a', 'c']);
+});
+
 test('the reviews of friends come first across the answers, each review once', async () => {
   const friends = Array.from({ length: reviewsAtOnce + 2 }, (_, index) => `f${index}`);
   const { env } = await setUp('me', 'other', ...friends);

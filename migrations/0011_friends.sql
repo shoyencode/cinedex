@@ -13,3 +13,7 @@ CREATE TABLE friendships (
 );
 -- The primary key finds the pairs by their first member, this index by their second.
 CREATE INDEX friendships_high ON friendships (high_id);
+
+-- The reviewed viewings of a film by one member, with what sorts them: the page of a film orders the reviews of friends
+-- from this index alone, and opens only those it shows.
+CREATE INDEX diary_entries_friends ON diary_entries (film_id, member_id, watched_on, created_at, id) WHERE reviewed = 1;
