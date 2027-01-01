@@ -218,6 +218,8 @@ describe('importRows', () => {
     expect(await importOne([long, small], 'Salt Harbour', 2025)).toEqual({ diary: [1], reasons: [], chosen: [1] });
     expect(await importOne([small], 'Salt Harbour', 2025)).toMatchObject({ reasons: ['none'] });
     expect(await importOne([long, { ...long, id: 3 }], 'Salt Harbour', 2025)).toMatchObject({ reasons: ['several'] });
+    const other = { ...long, id: 5, title: 'Salt Harbour: Low Water', votes: 200 };
+    expect(await importOne([long, other], 'Salt Harbour', 2025)).toMatchObject({ diary: [], reasons: ['several'] });
     const exact = { id: 4, title: 'Salt Harbour', year: 2025, votes: 1 };
     expect(await importOne([long, exact], 'Salt Harbour', 2025)).toMatchObject({ diary: [4] });
   });

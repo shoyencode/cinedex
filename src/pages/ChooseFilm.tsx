@@ -100,7 +100,7 @@ export function ChooseFilm({
   let status = busy;
   if (!busy && films?.length === 0) status = 'Aucun film trouvé. Essayez un autre titre.';
   return (
-    <div className="choice">
+    <div className="film-choice">
       <form onSubmit={submit}>
         <label>
           Titre à chercher

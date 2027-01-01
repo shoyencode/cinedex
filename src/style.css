@@ -1033,10 +1033,25 @@ label.choice {
 }
 
 /* Choosing by hand a row that was left out. */
-.choice {
+.film-choice {
   display: grid;
   gap: var(--space);
   padding-top: var(--space);
+}
+
+.refused li > button {
+  display: block;
+  margin-top: calc(var(--space) / 2);
+}
+
+.film-choice [role="status"]:empty {
+  margin: 0;
+}
+
+/* A long title takes several lines. */
+.film-choice .chosen button {
+  padding-block: calc(var(--space) / 2);
+  border-radius: var(--radius);
 }
 
 .chosen .poster {
