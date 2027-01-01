@@ -147,7 +147,7 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
     const added = progress.viewings - progress.refused.length;
     status = `Import terminé : ${added} sur ${progress.viewings} lignes dans votre journal.`;
     if (progress.toSee) {
-      status += ` ${progress.toSee - progress.missed.length} sur ${progress.toSee} films dans « Films à voir ».`;
+      status += ` ${progress.toSee - progress.missed.length} sur ${progress.toSee} films dans «\u00a0Films à voir\u00a0».`;
     }
     if (progress.undated) {
       status += ' Les films sans date qui manquaient à votre journal sont à la fin, en « Date inconnue ».';
@@ -201,7 +201,7 @@ export function Import({ onSessionChanged }: { onSessionChanged: () => void }) {
             vôtre,
             {progress.chosen?.length ? ' supprimez-le de votre journal et ajoutez le bon à la main.' : ' retirez-le.'}
             {!!progress.chosen?.length && !!progress.chosenToSee?.length && (
-              <> Un film de la liste à voir se retire de « Films à voir ».</>
+              <> Un film de la liste à voir se retire de «&nbsp;Films à voir&nbsp;».</>
             )}
           </p>
           <ul className="chosen" aria-labelledby="chosen">
