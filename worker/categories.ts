@@ -1,17 +1,17 @@
 // A member's rating categories, and what a viewing is scored on.
 import { requireOwnCategory } from './auth/access';
 import { Refused } from './auth/refused';
+import { categoryKey, categoryName, isGenreChoice, sharedAtMost } from './category-rules';
 import {
   type Category,
   categoriesOf,
+  createCategories,
   createCategory,
   retireCategory,
   type Score,
   updateCategory,
 } from './data/categories';
 import { genres } from './genres';
-
-const nameLength = 40;
 
 const ids = (json: string | null): number[] | null => (json === null ? null : JSON.parse(json));
 
@@ -21,15 +21,35 @@ export function applies(category: Category, filmGenres: number[]) {
 }
 
 function fields(body: Record<string, unknown>) {
-  const name = typeof body.name === 'string' ? body.name.normalize('NFC').trim() : '';
-  // A name made of invisible characters only would show as an empty row.
-  if (!/[^\p{C}\p{Z}\p{M}]/u.test(name) || name.length > nameLength) throw new Refused(400, 'category-name');
+  const name = categoryName(body.name);
+  if (name === null) throw new Refused(400, 'category-name');
   const chosen = body.genres;
-  const known = (id: unknown) => genres.some((genre) => genre.id === id);
-  if (chosen !== null && !(Array.isArray(chosen) && chosen.length > 0 && chosen.every(known))) {
-    throw new Refused(400, 'category-genres');
+  if (!isGenreChoice(chosen, genres)) throw new Refused(400, 'category-genres');
+  return { name, key: categoryKey(name), genreIds: chosen && JSON.stringify([...new Set(chosen)]) };
+}
+
+/** Holds a name and genres, and nothing else: no score or owner comes in with a shared category. */
+function onlyNameAndGenres(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false;
+  return Object.keys(value).sort().join() === 'genres,name';
+}
+
+/**
+ * Adds the categories chosen from a share link, which anyone can have written: all of them follow the rules of a
+ * typed one, or none is added. A name the member already uses is left as it is.
+ */
+export async function importCategories(db: D1Database, memberId: string, body: Record<string, unknown>, now: number) {
+  const list = body.categories;
+  if (!Array.isArray(list) || list.length === 0 || list.length > sharedAtMost || Object.keys(body).length > 1) {
+    throw new Refused(400, 'shared-categories');
   }
-  return { name, key: name.toLocaleLowerCase('fr'), genreIds: chosen && JSON.stringify([...new Set(chosen)]) };
+  const added = list.map((one: unknown) => {
+    if (!onlyNameAndGenres(one)) throw new Refused(400, 'shared-categories');
+    return { id: crypto.randomUUID(), ...fields(one) };
+  });
+  if (new Set(added.map((one) => one.key)).size < added.length) throw new Refused(400, 'shared-categories');
+  await createCategories(db, memberId, added, now);
+  return {};
 }
 
 /** The database holds the unique names, so that two requests at once cannot both pass. */

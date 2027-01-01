@@ -7,14 +7,17 @@ import { filmFromTmdb, shown } from './tmdb';
 // TMDB's terms do not allow caching for longer than 6 months: films are fetched again after 5, to keep a margin.
 export const filmLife = 150 * 24 * 60 * 60 * 1000;
 
-// What could not be fetched again is cleared after 170 days: with the daily task, and the 7 days during which
+// What could not be fetched again is cleared after 170 days: with the hourly task, and the 7 days during which
 // Cloudflare can restore the database, nothing from TMDB is ever kept for 6 months.
 export const filmLimit = 170 * 24 * 60 * 60 * 1000;
 
 /** At most this many films are fetched again in one request, well under the limit of outgoing calls. */
 const perRequest = 5;
-/** The same for the daily task, which has the 50 calls of the free tier to itself: each film takes two. */
-const perDay = 20;
+/**
+ * The same for the hourly task, which has the 50 calls of the free tier to itself: each film takes two, one to TMDB
+ * and one to the database. In the 20 days between `filmLife` and `filmLimit`, that renews 9,600 films.
+ */
+const perRun = 20;
 
 /**
  * Fetches again the films that are too old. A failure keeps what we have, to be tried at the next request:
@@ -32,9 +35,9 @@ export async function refreshFilms(env: Env, tmdbIds: number[], now: number, atM
   }
 }
 
-/** The daily task: refreshes the oldest films and those without a number of votes, then clears those still too old, whether anyone visits or not. */
+/** The hourly task: refreshes the oldest films and those without a number of votes, then clears those still too old, whether anyone visits or not. */
 export async function keepFilms(env: Env, now: number) {
-  await refreshFilms(env, await filmsToRenew(env.DB, now - filmLife, perDay), now, perDay);
+  await refreshFilms(env, await filmsToRenew(env.DB, now - filmLife, perRun), now, perRun);
   await clearFilms(env.DB, now - filmLimit);
 }
 

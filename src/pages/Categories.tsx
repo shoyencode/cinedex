@@ -1,9 +1,12 @@
 import { type FormEvent, useId, useState } from 'react';
+import { categoryKey } from '../../worker/category-rules';
 import { post, sentence, sessionIsStale } from '../api';
+import { type Genre, genreNames } from '../genre-names';
 import { Loading } from '../Loading';
+import { proposals } from '../proposals';
+import { ShareCategories } from '../ShareCategories';
 import { useLoad } from '../useLoad';
 
-type Genre = { id: number; name: string };
 type Category = { id: string; name: string; genres: number[] | null };
 type Fields = { name: string; genres: number[] | null };
 
@@ -76,10 +79,14 @@ export function Categories({ onSessionChanged }: { onSessionChanged: () => void 
   const [created, setCreated] = useState(0);
   const [busy, setBusy] = useState(false);
 
-  async function save(address: string, body: unknown, words: string, then: () => void) {
+  // The proposal that failed last, to say so beside it rather than at the top of the screen.
+  const [refused, setRefused] = useState('');
+
+  async function save(address: string, body: unknown, words: string, then: () => void, proposal = '') {
     if (busy) return;
     setBusy(true);
     setError('');
+    setRefused(proposal);
     setDone('');
     try {
       await post(address, body);
@@ -97,19 +104,11 @@ export function Categories({ onSessionChanged }: { onSessionChanged: () => void 
     if (!confirm(`Supprimer la catégorie « ${name} » ? Les films déjà notés avec elle gardent leur note.`)) return;
     save(`/api/categories/${id}/delete`, {}, 'Catégorie supprimée.', () => {});
   };
-  const named = (genres: Genre[], ids: number[] | null) =>
-    ids
-      ? genres
-          .filter((genre) => ids.includes(genre.id))
-          .map((genre) => genre.name)
-          .join(', ')
-      : 'Tous les genres';
-
   return (
     <>
       <h1>Mes catégories</h1>
       <p className="muted">Notez chaque film sur ce qui compte pour vous. Sa note devient leur moyenne.</p>
-      {error && <p role="alert">{error}</p>}
+      {error && !refused && <p role="alert">{error}</p>}
       <p role="status">{done}</p>
       {(!data || failed) && <Loading error={failed} retry={load} />}
       {data?.categories.length === 0 && <p className="empty">Aucune catégorie pour l'instant.</p>}
@@ -131,7 +130,7 @@ export function Categories({ onSessionChanged }: { onSessionChanged: () => void 
               ) : (
                 <>
                   <h2>{category.name}</h2>
-                  <p className="muted">{named(data.genres, category.genres)}</p>
+                  <p className="muted">{genreNames(data.genres, category.genres)}</p>
                   <div className="actions">
                     <button
                       type="button"
@@ -156,6 +155,9 @@ export function Categories({ onSessionChanged }: { onSessionChanged: () => void 
           ))}
         </ul>
       )}
+      {!!data?.categories.length && (
+        <ShareCategories key={JSON.stringify(data.categories)} categories={data.categories} />
+      )}
       {data && (
         <CategoryForm
           key={created}
@@ -164,6 +166,40 @@ export function Categories({ onSessionChanged }: { onSessionChanged: () => void 
           genres={data.genres}
           onSave={(fields) => save('/api/categories', fields, 'Catégorie créée.', () => setCreated((n) => n + 1))}
         />
+      )}
+      {data && (
+        <section>
+          <h2>Catégories proposées</h2>
+          <ul className="categories" aria-label="Catégories proposées">
+            {proposals.map((proposal) => {
+              const there = data.categories.some((one) => categoryKey(one.name) === categoryKey(proposal.name));
+              return (
+                <li key={proposal.name} tabIndex={-1}>
+                  <h3>{proposal.name}</h3>
+                  <p className="muted">{genreNames(data.genres, proposal.genres)}</p>
+                  {there ? (
+                    <p>Déjà dans vos catégories</p>
+                  ) : (
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-label={`Ajouter : ${proposal.name}`}
+                      onClick={(event) => {
+                        // The button goes once added: the focus stays on its category.
+                        const item = event.currentTarget.parentElement;
+                        const added = () => item?.focus({ preventScroll: true });
+                        save('/api/categories', proposal, 'Catégorie ajoutée.', added, proposal.name);
+                      }}
+                    >
+                      Ajouter
+                    </button>
+                  )}
+                  {error && refused === proposal.name && <p role="alert">{error}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </>
   );

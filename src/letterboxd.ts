@@ -1,4 +1,5 @@
 // Reads the diary.csv and reviews.csv of Letterboxd's export, in the browser.
+import { readZip, ZipError } from './zip';
 
 // The names of the columns read, as one real export has them (issue #41).
 const columns = { name: 'Name', year: 'Year', watchedOn: 'Watched Date', rating: 'Rating', review: 'Review' };
@@ -45,6 +46,37 @@ export function readExport(text: string): Row[] | null {
       review: value(columns.review).slice(0, 5001),
     };
   });
+}
+
+/** The rows of both files, with one row for a viewing that each of them holds. */
+export function merged(diary: Row[], reviews: Row[]) {
+  const key = (row: Row) => JSON.stringify([row.name, row.year, row.watchedOn]);
+  const rows = diary.map((row) => ({ ...row }));
+  const alone = new Map<string, Row[]>();
+  for (const row of rows) alone.set(key(row), [...(alone.get(key(row)) ?? []), row]);
+  for (const review of reviews) {
+    const same = alone.get(key(review))?.shift();
+    if (!same) rows.push(review);
+    else {
+      same.rating ||= review.rating;
+      same.review ||= review.review;
+    }
+  }
+  return rows;
+}
+
+/**
+ * The viewings of the .zip as Letterboxd gives it, from the two files at its root: those under « deleted » and
+ * « orphaned » have other paths. Null when it holds neither. Throws a ZipError.
+ */
+export async function readArchive(zip: Blob) {
+  const files = (await readZip(zip, ['diary.csv', 'reviews.csv'])).map((text) => {
+    const rows = readExport(text);
+    if (!rows) throw new ZipError('damaged');
+    return rows;
+  });
+  const [first, second = []] = files;
+  return first ? merged(first, second) : null;
 }
 
 // The server takes 16 rows at most: each may cost 3 of the 50 calls to TMDB that one request can make.
