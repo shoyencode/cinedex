@@ -15,6 +15,7 @@ import { Privacy } from './pages/Privacy';
 import { OldPasskeys, Recover } from './pages/Recover';
 import { Register } from './pages/Register';
 import { type LastSearch, Search } from './pages/Search';
+import { SharedCategories } from './pages/SharedCategories';
 import { SignIn } from './pages/SignIn';
 import { AddViewing, ChangeViewing } from './pages/Viewing';
 
@@ -25,6 +26,7 @@ const titles: Record<string, string> = {
   cards: 'Mes cartes',
   about: 'À propos',
   categories: 'Mes catégories',
+  'shared-categories': 'Ajouter des catégories',
   devices: 'Mes appareils',
   import: 'Importer depuis Letterboxd',
   data: 'Mes données',
@@ -33,6 +35,8 @@ const titles: Record<string, string> = {
   films: 'Ajouter au journal',
   entries: 'Modifier un visionnage',
 };
+
+const sharedPath = '/shared-categories';
 
 /** undefined: not known yet; null: a visitor. */
 type Session = Member | null | undefined;
@@ -64,7 +68,8 @@ export function App() {
   const signedIn = useCallback(async () => {
     await load();
     setRecovered(undefined);
-    navigate('/diary');
+    // A visitor who opened a share link stays on it, with what follows "#".
+    if (location.pathname !== sharedPath) navigate('/diary');
   }, [load]);
   const signedOut = useCallback(() => {
     setMember(null);
@@ -85,6 +90,7 @@ export function App() {
       '/members',
       '/about',
       '/categories',
+      sharedPath,
       '/devices',
       '/import',
       '/data',
@@ -95,7 +101,7 @@ export function App() {
     !!entryId ||
     !!memberId;
   useEffect(() => {
-    if (member === null && !registering && path !== '/') navigate('/');
+    if (member === null && !registering && path !== '/' && path !== sharedPath) navigate('/');
     if (member && !registering && !known) navigate('/diary');
     // Old links and bookmarks: the account used to sit at the bottom of the diary.
     if (member && path === '/diary' && address.hash === '#account') navigate('/account');
@@ -178,6 +184,7 @@ export function App() {
         {path === '/about' && <About />}
         {path === '/cards' && <Cards onSessionChanged={load} />}
         {path === '/categories' && <Categories onSessionChanged={load} />}
+        {path === sharedPath && <SharedCategories key={address.hash} hash={address.hash} onSessionChanged={load} />}
         {path === '/privacy' && <Privacy />}
         {path === '/data' && <Data member={member} onSignedOut={signedOut} onSessionChanged={load} />}
         {path === '/devices' && <Devices member={member} onSessionChanged={load} />}
@@ -196,7 +203,9 @@ export function App() {
 
   if (failed || !member || registering) return <main tabIndex={-1}>{screen()}</main>;
   const accountButton = path === '/diary' || path === '/members';
-  const text = ['/account', '/about', '/categories', '/devices', '/import', '/data', '/privacy'].includes(path);
+  const text = ['/account', '/about', '/categories', sharedPath, '/devices', '/import', '/data', '/privacy'].includes(
+    path,
+  );
   const classes = ['shell', accountButton && 'has-account-button', text && 'on-text'];
   return (
     // Another member starts with their own screens: nothing of the previous one stays.

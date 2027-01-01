@@ -26,6 +26,7 @@ Film search stores nothing. The text of a search goes by POST to our server, whi
 - Personal data never appears in a log or an error message.
 - No email, real name, birth date, IP address or analytics is stored. Workers logs are on without invocation logs, which would keep IP addresses.
 - Cloudflare's restore of D1 keeps deleted data for 7 days.
+- A share link of categories (`/shared-categories#<data>`) holds only the names and genres of the chosen categories, as readable text: whoever holds the link can read them, even without an account. It holds no member, score or token, it does not expire, and nothing is stored for it. It sits after `#`, so it is never sent in an address. Only a signed-in member can add its categories, to their own, after choosing them. Anyone can write such a link: the server applies the rules of a typed category to all it receives, takes 50 at most, and adds none if one is refused.
 - Sign-in uses passkeys only. Accounts are created by invitation: a single-use link `/join#<token>` valid 7 days, made by the owner. The token sits after `#`, so it is never sent in an address.
 - The first account is the owner's: `OWNER_CODE`, a secret of the Cloudflare dashboard of 20 characters or more, typed once on `/setup`. Without it, `/setup` refuses every code.
 - Films, searches and every screen of a member need a session.

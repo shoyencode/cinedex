@@ -6,5 +6,5 @@
     "types": ["vite/client"],
     "jsx": "react-jsx"
   },
-  "include": ["src", "app.json"]
+  "include": ["src", "app.json", "worker/category-rules.ts", "worker/genres.ts"]
 }
