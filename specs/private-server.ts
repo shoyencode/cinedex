@@ -88,8 +88,8 @@ export async function privateServer() {
   return { serve, setOwnerCode, rows, datePasskey, ageRecoveryLinks, logs };
 }
 
-/** The tables and indexes that the migrations end with, one statement each. */
-function schema() {
+/** What the migrations end with, tables, indexes and triggers, one statement each. */
+export function schema() {
   const sqlite = new DatabaseSync(':memory:');
   for (const file of readdirSync('migrations').sort()) sqlite.exec(readFileSync(`migrations/${file}`, 'utf8'));
   const sql = "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid";

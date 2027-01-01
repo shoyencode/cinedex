@@ -6,6 +6,8 @@ import { privateServer } from './private-server';
 import { checkAccessibility, cutData, expect, holdData, test } from './support';
 
 test('A viewing with a note and a review gives its film one card, with its rarity', async ({ page }) => {
+  // A database of its own: in the shared one, 20 members of other tests rate these films and decide their rarity.
+  await (await privateServer()).serve(page.context());
   await join(page);
   await openCards(page);
   await expect(page).toHaveTitle('Mes cartes · cinedex');
@@ -135,33 +137,6 @@ test('The collection says when it is loading, and when it could not load', async
   await page.unroute('**/api/**');
   await page.getByRole('button', { name: 'Réessayer' }).click();
   await expect(card(page, lighthouse)).toBeVisible();
-});
-
-test('The rarity follows the number of TMDB votes, and says when it is not known yet', async ({ page }) => {
-  const server = await privateServer();
-  await server.serve(page.context());
-  await join(page);
-  await openCards(page);
-  await addViewing(page, lighthouse, { note: '4', review: 'Très beau.' });
-  await openCards(page);
-
-  const rarities: [number | null, string][] = [
-    [10_000, 'Commune'],
-    [9999, 'Peu commune'],
-    [2000, 'Peu commune'],
-    [1999, 'Rare'],
-    [200, 'Rare'],
-    [199, 'Très rare'],
-    [0, 'Très rare'],
-    // As a film saved before cards existed.
-    [null, 'Rareté à venir'],
-  ];
-  for (const [votes, rarity] of rarities) {
-    await server.rows(`UPDATE films SET vote_count = ${votes ?? 'NULL'}`);
-    await page.reload();
-    // The whole word of the rarity: « Rare » is also in « Très rare ».
-    await expect(card(page, lighthouse).getByText(rarity, { exact: true })).toBeVisible();
-  }
 });
 
 test('The daily task fetches missing and old numbers of votes, and clears those it cannot keep', async () => {

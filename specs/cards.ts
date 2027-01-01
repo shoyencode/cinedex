@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { entries, openNewViewing } from './films';
+import { schema } from './private-server';
 import { expect } from './support';
 
 export const clocks = 'La Saison des horloges';
@@ -64,10 +65,7 @@ export async function dailyTask() {
     }),
   );
   const db = await application.getD1Database('DB');
-  for (const file of readdirSync('migrations').sort()) {
-    const sql = readFileSync(`migrations/${file}`, 'utf8').replace(/--.*$/gm, '');
-    for (const statement of sql.split(';').filter((one) => one.trim())) await db.prepare(statement).run();
-  }
+  for (const statement of schema()) await db.prepare(statement).run();
   return {
     rows: async (sql: string, ...values: (string | number | null)[]) => {
       const { results } = await db
