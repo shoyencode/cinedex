@@ -19,6 +19,9 @@ test('The accessibility check refuses small fields and buttons with the same nam
   const show = (size: number, second: string) =>
     page.setContent(`<html lang="fr"><title>Essai</title><main><h1>Essai</h1>
       <label>Titre <input style="font-size: ${size}px"></label>
+      <input type="submit" value="Chercher" style="font-size: 13px">
+      <label>Fermé <input disabled style="font-size: 13px"></label>
+      <input aria-label="Caché" style="font-size: 13px; visibility: hidden">
       <button>Retirer</button> <button>${second}</button></main></html>`);
   await show(16, 'Ajouter');
   await checkAccessibility(page);

@@ -26,14 +26,16 @@ export async function checkAccessibility(page: Page) {
     .analyze();
   expect(violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes.length})`)).toEqual([]);
 
-  const smallFields = await page.locator('input, textarea, select').evaluateAll((fields) =>
-    fields
-      .filter(
-        (field) =>
-          field.checkVisibility() && !field.matches('[type=checkbox], [type=radio], [type=range], [type=file]'),
-      )
-      .map((field) => `${field.outerHTML.slice(0, 80)}: ${getComputedStyle(field).fontSize}`)
-      .filter((field) => Number.parseFloat(field.slice(field.lastIndexOf(':') + 1)) < 16),
+  // Only the fields that open a keyboard or a list: the others never make an iPhone zoom.
+  const others = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'];
+  const fields = page.locator(
+    `:is(input, textarea, select):enabled${others.map((type) => `:not([type=${type}])`).join('')}`,
+  );
+  const smallFields = await fields.evaluateAll((all) =>
+    all
+      .filter((field) => field.checkVisibility({ visibilityProperty: true }))
+      .filter((field) => Number.parseFloat(getComputedStyle(field).fontSize) < 16)
+      .map((field) => `${field.outerHTML.slice(0, 80)}: ${getComputedStyle(field).fontSize}`),
   );
   expect(smallFields, 'fields under 16 px: an iPhone zooms the page when one is tapped').toEqual([]);
 
