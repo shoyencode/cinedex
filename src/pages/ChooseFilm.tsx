@@ -70,6 +70,11 @@ export function ChooseFilm({
     search(query.trim());
   }
 
+  // Tells the buttons of one row from those of another.
+  const which = [row.name, toSee && 'liste à voir', row.watchedOn && `vu le ${row.watchedOn}`]
+    .filter(Boolean)
+    .join(', ');
+
   if (added) {
     return (
       <p ref={result} tabIndex={-1} role="status">
@@ -82,7 +87,7 @@ export function ChooseFilm({
       <button
         type="button"
         className="secondary"
-        aria-label={`Choisir le film pour ${row.name}`}
+        aria-label={`Choisir le film pour ${which}`}
         onClick={() => {
           setOpen(true);
           search(query.trim());
@@ -102,23 +107,34 @@ export function ChooseFilm({
           {/* biome-ignore lint/a11y/noAutofocus: the person just asked for this search */}
           <input type="search" autoFocus maxLength={100} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <button type="submit">Chercher</button>
+        <button type="submit" aria-label={`Chercher pour ${which}`}>
+          Chercher
+        </button>
       </form>
       <p role="status">{status}</p>
       {error && <p role="alert">{error}</p>}
       {!!films?.length && (
         <ul className="chosen" aria-label={`Films trouvés pour ${row.name}`}>
-          {films.map((film) => (
-            <li key={film.id}>
-              <Poster address={film.poster} />
-              <button type="button" className="secondary" onClick={() => choose(film)}>
-                {named(film)}
-              </button>
-            </li>
-          ))}
+          {films.map((film, at) => {
+            // Two films of the same title and year: the poster tells them apart, and a number their buttons.
+            const before = films.slice(0, at).filter((one) => named(one) === named(film)).length;
+            return (
+              <li key={film.id}>
+                <Poster address={film.poster} />
+                <button type="button" className="secondary" onClick={() => choose(film)}>
+                  {before ? `${named(film)}, n° ${before + 1}` : named(film)}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
-      <button type="button" className="secondary" onClick={() => setOpen(false)}>
+      <button
+        type="button"
+        className="secondary"
+        aria-label={`Aucun de ceux-là pour ${which}`}
+        onClick={() => setOpen(false)}
+      >
         Aucun de ceux-là
       </button>
     </div>
