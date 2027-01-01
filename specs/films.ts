@@ -42,12 +42,10 @@ export async function fillViewing(page: Page, { date, rating, review }: Viewing)
 export const toReview = (page: Page) =>
   page.getByRole('link', { name: 'Noter et critiquer' }).or(page.getByRole('button', { name: 'Noter et critiquer' }));
 
-/** After a film was chosen: shows the form that adds it, at once or from the page of the film. */
+/** After a film was chosen: from the page of the film, shows the form that adds it. */
 export async function openForm(page: Page, title: string) {
-  const date = page.getByLabel('Date de visionnage');
-  await expect(date.or(toReview(page))).toBeVisible();
-  if (!(await date.isVisible())) await toReview(page).click();
-  await expect(date).toBeVisible();
+  await toReview(page).click();
+  await expect(page.getByLabel('Date de visionnage')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(title);
 }
 
@@ -65,18 +63,25 @@ export async function submitViewing(page: Page, title: string, viewing: Viewing)
   await page.getByRole('button', { name: 'Enregistrer' }).click();
 }
 
-/** Saves the form, then shows the diary: it comes by itself, or from the page of the film through the navigation. */
+const diaryHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'Mon journal' });
+
+/** Saves the form of a new viewing, then shows the diary. */
 export async function saveToDiary(page: Page) {
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await showDiary(page);
 }
 
-/** After a viewing was saved: shows the diary, where it is listed. */
+/** Saves the form of a viewing changed from the diary, which leads straight back to it. */
+export async function saveChange(page: Page) {
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(diaryHeading(page)).toBeVisible();
+}
+
+/** After a new viewing was saved, on the page of the film: shows the diary through the navigation. */
 export async function showDiary(page: Page) {
-  const diary = page.getByRole('heading', { level: 1, name: 'Mon journal' });
-  await expect(diary.or(toReview(page))).toBeVisible();
-  if (!(await diary.isVisible())) await page.getByRole('link', { name: 'Journal', exact: true }).click();
-  await expect(diary).toBeVisible();
+  await expect(toReview(page)).toBeVisible();
+  await page.getByRole('link', { name: 'Journal', exact: true }).click();
+  await expect(diaryHeading(page)).toBeVisible();
 }
 
 /** Adds a film to the diary and shows the diary. */

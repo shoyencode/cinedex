@@ -18,7 +18,16 @@ import {
   stars,
 } from './categories';
 import { interceptWrite, replay } from './devices';
-import { entries, fillViewing, lighthouse, logViewing, midnight, openNewViewing, openViewing } from './films';
+import {
+  entries,
+  fillViewing,
+  lighthouse,
+  logViewing,
+  midnight,
+  openNewViewing,
+  openViewing,
+  saveChange,
+} from './films';
 import { join } from './members';
 import { privateServer } from './private-server';
 import { checkAccessibility, cutData, expect, holdData, test } from './support';
@@ -221,7 +230,7 @@ test('A note set by hand stays until a category score is saved', async ({ page }
 
   await openViewing(page, lighthouse);
   await page.getByLabel('Critique').fill('Revu depuis.');
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['4,5 / 5']);
 
   await openViewing(page, lighthouse);
@@ -230,7 +239,7 @@ test('A note set by hand stays until a category score is saved', async ({ page }
   await score(page, 'Scénario', 0);
   await expect(handNote(page)).toHaveAttribute('aria-valuetext', '4,5 sur 5');
   await score(page, 'Scénario', 2);
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['2 / 5']);
 });
 
@@ -246,7 +255,7 @@ test('Clearing every score of a saved viewing leaves it without a note', async (
   await score(page, 'Scénario', 0);
   await expect(average(page)).toHaveCount(0);
   await expect(handNote(page)).toHaveAttribute('aria-valuetext', 'Sans note');
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['Sans note']);
 });
 
@@ -264,11 +273,11 @@ test('A new category changes no viewing until it is scored there', async ({ page
   await openViewing(page, lighthouse);
   await expectScore(page, 'Image', 0);
   await expectAverage(page, '4');
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['4 / 5']);
   await openViewing(page, lighthouse);
   await score(page, 'Image', 2);
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['3 / 5']);
 });
 
@@ -290,7 +299,7 @@ test('A deleted category keeps its scores on the viewings already rated with it'
   await openViewing(page, lighthouse);
   await expectScore(page, 'Image', 2);
   await expect(category(page, 'Image')).toContainText(/supprimée/i);
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['3,5 / 5']);
 
   await openNewViewing(page, midnight);
@@ -315,7 +324,7 @@ test('Renaming a category or changing its genres keeps the scores already given'
   await openViewing(page, lighthouse);
   await expectScore(page, 'Photographie', 4);
   await score(page, 'Photographie', 3);
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['3 / 5']);
   await openNewViewing(page, midnight);
   await expect(handNote(page)).toBeVisible();

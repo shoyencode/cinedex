@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import {
   deleteViewing,
   entries,
@@ -8,8 +9,10 @@ import {
   openViewing,
   submitViewing,
 } from './films';
+import { csv, diaryCsv, done, fileField, openDiary, openImport } from './import';
 import { join } from './members';
 import { checkAccessibility, expect, sendRating, test } from './support';
+import { zip } from './zip';
 
 test('A member dates a film, rates it in half stars and writes a review in the diary', async ({ page }) => {
   await join(page);
@@ -93,4 +96,59 @@ test('A member deletes a viewing from the diary', async ({ page }) => {
 
   await page.reload();
   await expect(entries(page)).toContainText([midnight]);
+});
+
+/**
+ * A diary where one film was seen three times, once without a date and twice on the same day, and another film once.
+ * Only an import gives a viewing without a date.
+ */
+async function seenSeveralTimes(page: Page) {
+  await join(page);
+  await openImport(page);
+  await fileField(page).setInputFiles({
+    name: 'letterboxd-invented-2026-01-01-utc.zip',
+    mimeType: 'application/zip',
+    buffer: zip([
+      { path: 'diary.csv', content: diaryCsv([]) },
+      {
+        path: 'watched.csv',
+        content: csv(['Date', 'Name', 'Year', 'Letterboxd URI'], [{ name: lighthouse, year: 1998 }]),
+      },
+    ]),
+  });
+  await page.getByRole('button', { name: 'Importer', exact: true }).click();
+  await expect(done(page)).toBeVisible();
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '3' });
+  await logViewing(page, lighthouse, { date: '2026-03-12', rating: '4' });
+  await logViewing(page, midnight, { date: '2026-03-14', rating: '5' });
+  await openDiary(page);
+  await expect(entries(page)).toHaveCount(4);
+}
+
+/** The names that a screen reader gives to these buttons or links. */
+async function spokenNames(targets: Locator) {
+  const snapshots = await Promise.all((await targets.all()).map((target) => target.ariaSnapshot()));
+  return snapshots.map((snapshot) => snapshot.split('\n')[0]?.match(/"(.*)"/)?.[1] ?? '');
+}
+
+async function expectNamesOfTheirOwn(targets: Locator) {
+  await expect(targets).toHaveCount(4);
+  const names = await spokenNames(targets);
+  expect(new Set(names).size, names.join(' | ')).toBe(names.length);
+  for (const name of names)
+    expect(
+      [lighthouse, midnight].some((title) => name.includes(title)),
+      name,
+    ).toBe(true);
+}
+
+test('Each delete button of a film seen several times has a name of its own', async ({ page }) => {
+  await seenSeveralTimes(page);
+  await expectNamesOfTheirOwn(entries(page).getByRole('button', { name: /^Supprimer/ }));
+  await checkAccessibility(page);
+});
+
+test('Each change link of a film seen several times has a name of its own', async ({ page }) => {
+  await seenSeveralTimes(page);
+  await expectNamesOfTheirOwn(entries(page).getByRole('link', { name: /^Modifier/ }));
 });

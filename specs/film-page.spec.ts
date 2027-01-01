@@ -243,10 +243,7 @@ test('After saving, going back leads to the search and never to the form again',
   await toReview(page).click();
   await save(page, 'Très beau.');
   const field = page.getByLabel('Titre du film');
-  // The page of the film may still stand once between the two.
   await page.goBack();
-  await expect(field.or(toReview(page))).toBeVisible();
-  if (!(await field.isVisible())) await page.goBack();
   await expect(field).toHaveValue(lighthouse);
   await expect(results(page).filter({ hasText: lighthouse })).toBeVisible();
 });
