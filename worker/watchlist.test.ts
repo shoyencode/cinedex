@@ -92,3 +92,16 @@ it('leaves to the next request the rows that could pass the calls of one', async
   expect(answer.processed).toBeLessThan(16);
   expect(answer.retryAfter).toBeUndefined();
 });
+
+it("saves TMDB's average of a film to see, new or already there", async () => {
+  const { env, rows } = await setUp((title) => [{ ...film(Number(title.slice(5)), title, 60), vote_average: 7.199 }]);
+  await env.DB.prepare("INSERT INTO films (tmdb_id, title, vote_count, fetched_at) VALUES (1, 'Film 1', 9, 0)").run();
+  const sent = ['Film 1', 'Film 2'].map((name) => ({ name, year: '2001' }));
+
+  await importToSee(env, 'm', { rows: sent }, now);
+
+  expect(rows('SELECT tmdb_id AS id, vote_count AS votes, vote_average AS average FROM films ORDER BY id')).toEqual([
+    { id: 1, votes: 60, average: 7.199 },
+    { id: 2, votes: 60, average: 7.199 },
+  ]);
+});

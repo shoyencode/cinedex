@@ -22,13 +22,15 @@ async function pause() {
 
 test('renews a large import before any film is cleared, within the outgoing calls of one run', async () => {
   const db = testDatabase();
-  const add = db.d1.prepare("INSERT INTO films (tmdb_id, title, vote_count, fetched_at) VALUES (?, 'Seen', 1, 0)");
+  const add = db.d1.prepare(
+    "INSERT INTO films (tmdb_id, title, vote_count, vote_average, fetched_at) VALUES (?, 'Seen', 1, 7, 0)",
+  );
   for (let id = 1; id <= 1000; id += 1) await add.bind(id).run();
   let calls = 0;
   vi.stubGlobal('fetch', async (address: string) => {
     calls += 1;
     const id = Number(/movie\/(\d+)/.exec(address)?.[1]);
-    return Response.json({ id, title: 'Seen again', vote_count: 1 });
+    return Response.json({ id, title: 'Seen again', vote_count: 1, vote_average: 7 });
   });
   const env = { DB: db.d1, TMDB_API_READ_TOKEN: 'token' } as Env;
   const step = await pause();

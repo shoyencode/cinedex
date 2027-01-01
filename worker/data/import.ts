@@ -12,12 +12,14 @@ const sent = `SELECT value ->> 'id' AS id, value ->> 'filmId' AS film, value ->>
 export function saveFilms(db: D1Database, films: TmdbFilm[], now: number) {
   return db
     .prepare(
-      `INSERT INTO films (tmdb_id, title, original_title, release_date, poster_path, genre_ids, vote_count, fetched_at)
+      `INSERT INTO films (tmdb_id, title, original_title, release_date, poster_path, genre_ids, vote_count,
+        vote_average, fetched_at)
       SELECT value ->> 'tmdbId', value ->> 'title', value ->> 'originalTitle', value ->> 'releaseDate',
-        value ->> 'posterPath', value ->> 'genreIds', value ->> 'voteCount', ? FROM json_each(?) WHERE true
+        value ->> 'posterPath', value ->> 'genreIds', value ->> 'voteCount',
+        value ->> 'voteAverage', ? FROM json_each(?) WHERE true
       ON CONFLICT (tmdb_id) DO UPDATE SET title = excluded.title, original_title = excluded.original_title,
         release_date = excluded.release_date, poster_path = excluded.poster_path, genre_ids = excluded.genre_ids,
-        vote_count = excluded.vote_count, fetched_at = excluded.fetched_at`,
+        vote_count = excluded.vote_count, vote_average = excluded.vote_average, fetched_at = excluded.fetched_at`,
     )
     .bind(now, JSON.stringify(films));
 }

@@ -35,7 +35,7 @@ export async function refreshFilms(env: Env, tmdbIds: number[], now: number, atM
   }
 }
 
-/** The hourly task: refreshes the oldest films and those without a number of votes, then clears those still too old, whether anyone visits or not. */
+/** The hourly task: refreshes the oldest films and those without their votes or average, then clears those still too old, whether anyone visits or not. */
 export async function keepFilms(env: Env, now: number) {
   await refreshFilms(env, await filmsToRenew(env.DB, now - filmLife, perRun), now, perRun);
   await clearFilms(env.DB, now - filmLimit);

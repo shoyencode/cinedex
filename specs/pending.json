@@ -1,7 +1,1 @@
-[
-  "The higher the average of a film, the rarer its card",
-  "A film without an average, or with fewer than 50 TMDB votes, has its rarity still to come",
-  "Once 20 members have rated a film, their average decides its rarity alone",
-  "A member counts once per film, with the average of their own ratings",
-  "The scheduled task fetches missing and old averages, and clears those it cannot keep"
-]
+[]
