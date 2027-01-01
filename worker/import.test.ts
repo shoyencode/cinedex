@@ -8,13 +8,15 @@ afterEach(() => vi.unstubAllGlobals());
 const now = Date.parse('2026-12-30');
 
 describe('importRows', () => {
-  it('makes 48 calls to TMDB and 4 queries at most for a full request', async () => {
+  it('makes at most 50 calls to TMDB and 4 queries for a full request', async () => {
     const titles = Array.from({ length: 16 }, (_, index) => `Film ${index + 1}`);
-    // The worst case: the film of every row answers to its English title only, so its page is asked for too.
+    // The worst case: the film of every row answers to its English title only, so its page is asked for too, and so
+    // is that of a little-known film of the next year, which has no release in the year asked.
     const fetch = vi.fn(async (address: string) => {
       const { pathname, searchParams } = new URL(address);
       const id = Number(searchParams.get('query')?.slice(5) ?? pathname.split('/').pop());
-      const film = { id, title: `Film ${id}`, release_date: '2001-05-04' };
+      const year = searchParams.get('primary_release_year') ?? '2001';
+      const film = { id, title: `Film ${id}`, release_date: `${year}-05-04` };
       if (!pathname.includes('search')) return Response.json(film);
       return Response.json({ results: searchParams.get('language') === 'en-US' ? [film] : [] });
     });
@@ -26,11 +28,26 @@ describe('importRows', () => {
 
     const answer = await importRows({ DB: d1, TMDB_API_READ_TOKEN: 't' } as never, 'm', { rows }, now);
 
-    expect(answer).toEqual({ processed: 16, refused: [], retryAfter: undefined });
-    expect(fetch).toHaveBeenCalledTimes(48);
+    // Six calls for each row: the third group of three could go over 50, so it waits for the next request.
+    expect(answer).toEqual({ processed: 6, refused: [], reasons: [], chosen: [], retryAfter: undefined });
+    expect(fetch).toHaveBeenCalledTimes(36);
     expect(queries).toHaveBeenCalledTimes(4);
     const count = 'SELECT COUNT(*) AS n FROM diary_entries e JOIN reviews r ON r.entry_id = e.id';
-    expect(read(count)).toEqual([{ n: 16 }]);
+    expect(read(count)).toEqual([{ n: 6 }]);
+  });
+
+  it('lists each review without a date that is not kept, and refuses an empty date that is not marked', async () => {
+    const results = [{ id: 1, title: 'Film', release_date: '2001-05-04' }];
+    vi.stubGlobal('fetch', async () => Response.json({ results }));
+    const { d1, rows: read } = testDatabase();
+    const env = { DB: d1, TMDB_API_READ_TOKEN: 't' } as never;
+    await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
+    const row = { name: 'Film', year: '2001', watchedOn: '', rating: '', review: '' };
+
+    expect((await importRows(env, 'm', { rows: [row] }, now)).refused).toEqual([0]);
+    const rows = ['One.\n', 'Two.'].map((review) => ({ ...row, review, undated: true }));
+    expect((await importRows(env, 'm', { rows }, now)).refused).toEqual([1]);
+    expect(read('SELECT watched_on AS day FROM diary_entries')).toEqual([{ day: null }]);
   });
 
   it('gives a note that behaves like one set by hand: scores replace it, clearing them gives it back', async () => {
@@ -79,7 +96,7 @@ describe('importRows', () => {
 
     const answer = await importRows({ DB: d1, TMDB_API_READ_TOKEN: 't' } as never, 'm', { rows }, now);
 
-    expect(answer).toEqual({ processed: 2, refused: [0], retryAfter: undefined });
+    expect(answer).toEqual({ processed: 2, refused: [0], reasons: ['none'], chosen: [], retryAfter: undefined });
     expect(read('SELECT film_id AS film FROM diary_entries')).toEqual([{ film: 2 }]);
   });
 
@@ -109,5 +126,78 @@ describe('importRows', () => {
       { id: 1, votes: 60, average: 7.199, raters: 1, ours: 6 },
       { id: 2, votes: 60, average: 7.199, raters: 1, ours: 8 },
     ]);
+  });
+
+  type Film = { id: number; title: string; year: number; votes?: number; original?: string; releases?: number[] };
+
+  /** Imports one row of this name and year while TMDB knows these films only, and says what the diary then holds. */
+  async function importOne(films: Film[], name = 'Hope', year = 2026, times = 1) {
+    const answer = ({ id, title, year, votes = 0, original = title }: Film) => ({
+      id,
+      title,
+      original_title: original,
+      release_date: `${year}-05-04`,
+      vote_count: votes,
+    });
+    vi.stubGlobal('fetch', async (address: string) => {
+      const { pathname, searchParams } = new URL(address);
+      if (pathname.includes('search')) {
+        const asked = films.filter((film) => film.year === Number(searchParams.get('primary_release_year')));
+        return Response.json({ results: asked.map(answer) });
+      }
+      const film = films.find(({ id }) => id === Number(pathname.split('/').pop())) as Film;
+      const dates = (film.releases ?? [film.year]).map((year) => ({ release_date: `${year}-02-01T00:00:00.000Z` }));
+      return Response.json({ ...answer(film), release_dates: { results: [{ release_dates: dates }] } });
+    });
+    const { d1, rows: read } = testDatabase();
+    await d1.prepare("INSERT INTO members (id, display_name, role, created_at) VALUES ('m', 'M', 'member', 0)").run();
+    const rows = [{ name, year: String(year), watchedOn: '2026-12-01', rating: '3', review: '' }];
+    const env = { DB: d1, TMDB_API_READ_TOKEN: 't' } as never;
+    let result = await importRows(env, 'm', { rows }, now);
+    for (let more = 1; more < times; more += 1) result = await importRows(env, 'm', { rows }, now);
+    const diary = read('SELECT film_id AS film FROM diary_entries').map(({ film }) => film);
+    return { diary, reasons: result.reasons, chosen: result.chosen.map(({ id }) => id) };
+  }
+
+  it('takes the film that is far better known than its namesakes, once, and says so', async () => {
+    const films = [
+      { id: 1, title: 'Hope', year: 2026, votes: 3 },
+      { id: 2, title: 'Hope', year: 2026, votes: 400 },
+      { id: 3, title: 'Hope', year: 2026, votes: 5 },
+    ];
+    expect(await importOne(films, 'Hope', 2026, 2)).toEqual({ diary: [2], reasons: [], chosen: [2] });
+  });
+
+  it.each([
+    ['one is not clearly better known', [400, 9]],
+    ['the others together are too well known', [400, 5, 5]],
+    ['none is known enough', [99, 0]],
+  ])('leaves out a film of several when %s', async (_, votes) => {
+    const films = votes.map((votes, index) => ({ id: index + 1, title: 'Hope', year: 2026, votes }));
+    expect(await importOne(films)).toEqual({ diary: [], reasons: ['several'], chosen: [] });
+  });
+
+  it('takes a film of the next year only when TMDB records a release in the year of the file', async () => {
+    const film = { id: 1, title: 'Grave', original: 'Raw', year: 2017, votes: 2000 };
+    expect(await importOne([{ ...film, releases: [2016, 2017] }], 'Raw', 2016)).toEqual({
+      diary: [1],
+      reasons: [],
+      chosen: [],
+    });
+    expect(await importOne([film], 'Raw', 2016)).toEqual({ diary: [], reasons: ['none'], chosen: [] });
+    expect(await importOne([{ ...film, year: 2015 }], 'Raw', 2016)).toMatchObject({ diary: [], reasons: ['none'] });
+  });
+
+  it('does not attach a little-known namesake in place of a film first shown that year', async () => {
+    const small = { id: 1, title: 'Presence', year: 2024, votes: 2 };
+    const later = { id: 2, title: 'Presence', year: 2025, votes: 900, releases: [2024, 2025] };
+    expect(await importOne([small, later], 'Presence', 2024)).toEqual({ diary: [2], reasons: [], chosen: [2] });
+    // First shown a year later, it is another film.
+    expect(await importOne([small, { ...later, releases: [2025] }], 'Presence', 2024)).toMatchObject({ diary: [1] });
+    // Two films of about the same fame: a doubt remains.
+    expect(await importOne([small, { ...later, votes: 20 }], 'Presence', 2024)).toMatchObject({
+      diary: [],
+      reasons: ['several'],
+    });
   });
 });

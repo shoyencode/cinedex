@@ -8,7 +8,7 @@ const date = (time: number | null) => (time === null ? null : new Date(time).toI
 
 /** What the member downloads. Public passkey data only, and nothing that would let somebody sign in. */
 export async function exportAccount(db: D1Database, memberId: string) {
-  const { profile, passkeys, sessions, links, diary, categories, scores } = await memberRows(db, memberId);
+  const { profile, passkeys, sessions, links, diary, categories, scores, watchlist } = await memberRows(db, memberId);
   return {
     profile: profile && { ...profile, createdAt: date(profile.createdAt) },
     passkeys: passkeys.map((passkey) => ({ ...passkey, createdAt: date(passkey.createdAt) })),
@@ -25,6 +25,7 @@ export async function exportAccount(db: D1Database, memberId: string) {
       createdAt: date(createdAt),
       deletedAt: date(deletedAt),
     })),
+    filmsToSee: watchlist.map((film) => ({ ...film, addedAt: date(film.addedAt) })),
     diary: diary.map(({ entryId, handRating, ...entry }) => ({
       ...entry,
       categoryScores: scores

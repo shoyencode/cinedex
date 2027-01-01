@@ -27,6 +27,7 @@ type Answer = {
   adult?: boolean;
   vote_count?: number;
   vote_average?: number;
+  release_dates?: { results: { release_dates: { release_date: string }[] }[] };
 };
 
 function toFilm(answer: Answer): TmdbFilm {
@@ -102,6 +103,14 @@ export async function filmFromTmdb(env: Env, tmdbId: number): Promise<TmdbFilm> 
     return film;
   }
   return toFilm(await ask<Answer>(env, `movie/${tmdbId}`, {}));
+}
+
+/** A film with the years in which TMDB records a release of it, anywhere, festivals included. One call. */
+export async function filmWithYears(env: Env, tmdbId: number): Promise<TmdbFilm & { releaseYears: number[] }> {
+  if (env.TMDB_FIXTURES === '1') return { ...(await filmFromTmdb(env, tmdbId)), releaseYears: [] };
+  const answer = await ask<Answer>(env, `movie/${tmdbId}`, { append_to_response: 'release_dates' });
+  const releases = (answer.release_dates?.results ?? []).flatMap((country) => country.release_dates);
+  return { ...toFilm(answer), releaseYears: releases.map((release) => Number(release.release_date.slice(0, 4))) };
 }
 
 /** Where the browser loads a poster from. It is never copied or stored here. */

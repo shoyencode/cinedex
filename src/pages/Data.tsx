@@ -42,7 +42,7 @@ export function Data(props: Props) {
       <h1>Mes données</h1>
       <p>
         Un fichier JSON avec votre profil, vos clés d'accès (leur partie publique), vos visionnages, vos notes, vos
-        catégories et vos critiques.
+        catégories, vos critiques et votre liste à voir.
       </p>
       <button type="button" onClick={() => exporting.act(download)}>
         Télécharger mes données
@@ -76,8 +76,8 @@ function Deletion({ member, onSignedOut, onSessionChanged }: Props) {
   const deleting = useAction(onSessionChanged);
   const remove = () => {
     const question =
-      "Supprimer définitivement votre compte ? Votre journal, vos notes, vos critiques et vos clés d'accès seront " +
-      'effacés. Cette action est irréversible.';
+      'Supprimer définitivement votre compte ? Votre journal, vos notes, vos critiques, votre liste à voir et vos ' +
+      "clés d'accès seront effacés. Cette action est irréversible.";
     if (!confirm(question)) return;
     deleting.act(async () => {
       await post('/api/auth/account/delete', { memberId: member.id });

@@ -18,6 +18,7 @@ import { type LastSearch, Search } from './pages/Search';
 import { SharedCategories } from './pages/SharedCategories';
 import { SignIn } from './pages/SignIn';
 import { AddViewing, ChangeViewing } from './pages/Viewing';
+import { Watchlist } from './pages/Watchlist';
 
 const titles: Record<string, string> = {
   diary: 'Mon journal',
@@ -32,6 +33,7 @@ const titles: Record<string, string> = {
   data: 'Mes données',
   privacy: 'Confidentialité',
   account: 'Mon compte',
+  watchlist: 'Films à voir',
   films: 'Ajouter au journal',
   entries: 'Modifier un visionnage',
 };
@@ -96,6 +98,7 @@ export function App() {
       '/data',
       '/privacy',
       '/account',
+      '/watchlist',
     ].includes(path) ||
     !!filmId ||
     !!entryId ||
@@ -188,6 +191,7 @@ export function App() {
         {path === '/privacy' && <Privacy />}
         {path === '/data' && <Data member={member} onSignedOut={signedOut} onSessionChanged={load} />}
         {path === '/devices' && <Devices member={member} onSessionChanged={load} />}
+        {path === '/watchlist' && <Watchlist onSessionChanged={load} />}
         {path === '/import' && <Import onSessionChanged={load} />}
         {path === '/members' && <Members onSessionChanged={load} />}
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
