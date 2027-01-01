@@ -91,7 +91,8 @@ function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormPro
             Date de visionnage
             <input
               type="date"
-              required
+              // A viewing without a date may stay so.
+              required={entry?.watchedOn !== null}
               max={today()}
               value={watchedOn}
               onChange={(e) => setWatchedOn(e.target.value)}
