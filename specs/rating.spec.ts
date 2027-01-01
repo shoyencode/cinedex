@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { entries, lighthouse, logViewing, openNewViewing, openViewing } from './films';
+import { entries, lighthouse, logViewing, openNewViewing, openViewing, saveToDiary, showDiary } from './films';
 import { join } from './members';
 import { checkAccessibility, expect, test } from './support';
 
@@ -14,11 +14,6 @@ async function expectRating(page: Page, text: string) {
 async function box(target: Locator) {
   await expect(target).toBeVisible();
   return (await target.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
-}
-
-async function save(page: Page) {
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mon journal');
 }
 
 test('A member sets every rating in half stars with two buttons large enough for a finger', async ({ page }) => {
@@ -38,7 +33,7 @@ test('A member sets every rating in half stars with two buttons large enough for
   await raise(page).click({ force: true });
   await expectRating(page, '5 sur 5');
   await lower(page).click();
-  await save(page);
+  await saveToDiary(page);
   await expect(entries(page)).toContainText(['4,5 / 5']);
 });
 
@@ -63,7 +58,7 @@ test.describe('on a touch screen', () => {
       await stars(page).tap({ position: { x: width * position, y: height / 2 } });
       await expectRating(page, text);
     }
-    await save(page);
+    await saveToDiary(page);
     await expect(entries(page)).toContainText(['3,5 / 5']);
   });
 });
@@ -99,6 +94,7 @@ test('A member sets and saves a rating with the keyboard alone', async ({ page }
   await expectRating(page, '0,5 sur 5');
 
   await page.getByRole('button', { name: 'Enregistrer' }).press('Enter');
+  await showDiary(page);
   await expect(entries(page)).toContainText(['0,5 / 5']);
 });
 
@@ -121,7 +117,7 @@ test('A member finds the rating of a viewing on its stars and can remove it', as
   await expectRating(page, '4,5 sur 5');
   await stars(page).press('Home');
   await expectRating(page, 'Sans note');
-  await save(page);
+  await saveToDiary(page);
 
   await page.reload();
   await expect(entries(page)).toContainText(['Sans note']);
