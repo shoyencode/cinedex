@@ -2,7 +2,7 @@
 import type { TmdbFilm } from '../tmdb';
 
 /** `handRating` keeps the note set by hand while category scores replace it in `rating`. */
-export type Viewing = { watchedOn: string; rating: number | null; handRating: number | null; review: string };
+export type Viewing = { watchedOn: string | null; rating: number | null; handRating: number | null; review: string };
 
 /** A viewing with its film and review. `rating` is in half-stars. */
 export type Entry = {
@@ -27,7 +27,7 @@ const select = `SELECT e.id, e.member_id AS memberId, f.tmdb_id AS tmdbId, f.tit
 
 /** The latest viewing first; those without a date last. */
 export async function entriesOf(db: D1Database, memberId: string) {
-  const sql = `${select} WHERE e.member_id = ? ORDER BY e.watched_on DESC NULLS LAST, e.created_at DESC`;
+  const sql = `${select} WHERE e.member_id = ? ORDER BY e.watched_on DESC NULLS LAST, e.created_at DESC, e.id`;
   return (await db.prepare(sql).bind(memberId).all<Entry>()).results;
 }
 
