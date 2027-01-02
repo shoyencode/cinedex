@@ -285,18 +285,21 @@ test('The export lists friends and requests by name, and deleting an account rem
   for (const { name } of [friend, asked, asking]) expect(names).toContain(name);
   expect(names).not.toContain(stranger.name);
 
-  const [row] = await server.rows('SELECT id FROM members WHERE display_name = ?', friend.name);
-  await openMyData(friend.page);
-  await deleteAccount(friend.page);
-  const tables = await server.rows(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '!_cf%' ESCAPE '!'",
-  );
-  for (const { name } of tables) {
-    const held = await server.rows(`SELECT * FROM "${name}"`);
-    expect(values(held), `rows of ${name}`).not.toContain(row?.id);
+  // One who was asked and accepted, one still asked, and one who asked: each leaves nothing behind.
+  for (const gone of [friend, asked, asking]) {
+    const [row] = await server.rows('SELECT id FROM members WHERE display_name = ?', gone.name);
+    await openMyData(gone.page);
+    await deleteAccount(gone.page);
+    const tables = await server.rows(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '!_cf%' ESCAPE '!'",
+    );
+    for (const { name } of tables) {
+      const held = await server.rows(`SELECT * FROM "${name}"`);
+      expect(values(held), `rows of ${name}`).not.toContain(row?.id);
+    }
+    await openMyData(page);
+    expect((await download(page)).text).not.toContain(gone.name);
   }
-  await openMyData(page);
-  expect((await download(page)).text).not.toContain(friend.name);
 });
 
 test('The privacy page names friends and friend requests', async ({ page }) => {
