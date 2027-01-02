@@ -1,6 +1,7 @@
 // The writes of an import. One statement per table, whatever the number of rows: the free tier of D1 limits the
 // queries of one request.
 import type { TmdbFilm } from '../tmdb';
+import { bothReviews } from './reviews';
 
 /** A viewing read from a file. `rating` is in half-stars; an empty review is none. */
 export type Imported = { id: string; filmId: number; watchedOn: string | null; rating: number | null; review: string };
@@ -29,6 +30,9 @@ export function saveFilms(db: D1Database, films: TmdbFilm[], now: number) {
  * review of those it has. A viewing without a date is only added for a film that the diary does not have at all, and
  * only fills one without a date. Nothing written is replaced. `viewings` holds each film and day once, and never a
  * film both with and without a date.
+ *
+ * A review is for all members, except on a film where this member has kept one for friends: there it is kept for
+ * friends too, so that a file imported again never opens one, even after its viewing was changed, emptied or deleted.
  */
 export async function importViewings(
   db: D1Database,
@@ -38,6 +42,17 @@ export async function importViewings(
   now: number,
 ) {
   const rows = JSON.stringify(viewings);
+  const keeps = 'EXISTS (SELECT 1 FROM films_kept_for_friends x WHERE x.member_id = ?3 AND x.film_id = s.film)';
+  // One review for each row of the file, on the first viewing of its film and day, if none of them has one.
+  const addReviews = (table: string, where: string) =>
+    db
+      .prepare(
+        `INSERT INTO ${table} (entry_id, body, updated_at) SELECT MIN(e.id), s.review, ?1 FROM
+        (${sent.replace('?', '?2')}) AS s JOIN diary_entries e ON e.member_id = ?3 AND e.film_id = s.film
+        AND e.watched_on IS s.day ${bothReviews}
+        WHERE s.review <> '' AND ${where} GROUP BY s.id HAVING COUNT(r.entry_id) + COUNT(k.entry_id) = 0`,
+      )
+      .bind(now, rows, memberId);
   await db.batch([
     saveFilms(db, films, now),
     db
@@ -55,21 +70,17 @@ export async function importViewings(
           (SELECT 1 FROM diary_entries e WHERE e.member_id = ? AND e.film_id = s.film AND (s.day IS NULL OR e.watched_on = s.day))`,
       )
       .bind(memberId, now, rows, memberId),
-    db
-      .prepare(
-        `INSERT INTO reviews (entry_id, body, updated_at) SELECT MIN(e.id), s.review, ? FROM (${sent}) AS s
-        JOIN diary_entries e ON e.member_id = ? AND e.film_id = s.film AND e.watched_on IS s.day
-        LEFT JOIN reviews r ON r.entry_id = e.id WHERE s.review <> ''
-        GROUP BY s.id HAVING COUNT(r.entry_id) = 0`,
-      )
-      .bind(now, rows, memberId),
+    // Those kept for friends first: the second statement leaves their films alone.
+    addReviews('friend_reviews', keeps),
+    addReviews('reviews', `NOT ${keeps}`),
   ]);
 }
 
-/** The reviews that the diary of this member holds on these films. */
+/** The reviews that the diary of this member holds on these films, wherever they are kept. */
 export async function reviewsOfFilms(db: D1Database, memberId: string, filmIds: number[]) {
-  const sql = `SELECT e.film_id AS filmId, r.body FROM diary_entries e JOIN reviews r ON r.entry_id = e.id
-    WHERE e.member_id = ? AND e.film_id IN (SELECT value FROM json_each(?))`;
+  const from = (table: string) => `SELECT e.film_id AS filmId, r.body FROM diary_entries e
+    JOIN ${table} r ON r.entry_id = e.id WHERE e.member_id = ?1 AND e.film_id IN (SELECT value FROM json_each(?2))`;
+  const sql = `${from('reviews')} UNION ALL ${from('friend_reviews')}`;
   const query = db.prepare(sql).bind(memberId, JSON.stringify(filmIds));
   return (await query.all<{ filmId: number; body: string }>()).results;
 }

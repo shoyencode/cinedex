@@ -14,8 +14,16 @@ export type Entry = {
   /** Only for one's own viewing: the note set by hand that category scores replace. */
   handRating?: number | null;
   review: string;
+  /** Only for one's own review. */
+  visibility?: Visibility;
   scores?: Score[];
 };
+
+/** Who reads a review: all the members, or the friends of its author. */
+export type Visibility = 'members' | 'friends';
+
+export const readBy = (visibility: Visibility) =>
+  visibility === 'friends' ? 'Visible par vos amis' : 'Visible par tous les membres';
 
 /** A refusal of the API, with its short word (see worker/auth/refused.ts). */
 export class ApiError extends Error {

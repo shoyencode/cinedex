@@ -22,8 +22,8 @@ test('keeps a viewing with its rating in half-stars', async () => {
   const { db, env } = setUp();
   await addViewing(env, 'author', viewing, now);
   expect(db.rows('SELECT rating FROM diary_entries')).toEqual([{ rating: 7 }]);
-  expect(await diaryOf(env, 'author', now)).toMatchObject([{ rating: 3.5, review: 'Mine.' }]);
-  expect(await diaryOf(env, 'other', now)).toEqual([]);
+  expect(await diaryOf(env, 'author', 'author', now)).toMatchObject([{ rating: 3.5, review: 'Mine.' }]);
+  expect(await diaryOf(env, 'other', 'other', now)).toEqual([]);
 });
 
 test('only the author changes or deletes a viewing', async () => {
@@ -33,10 +33,12 @@ test('only the author changes or deletes a viewing', async () => {
   await expect(ownViewing(env, 'other', id)).rejects.toMatchObject(refused);
   await expect(changeViewing(env, 'other', id, { ...viewing, review: 'Theirs.' }, now)).rejects.toMatchObject(refused);
   await expect(removeViewing(env, 'other', id)).rejects.toMatchObject(refused);
-  expect(await diaryOf(env, 'author', now)).toMatchObject([{ review: 'Mine.' }]);
+  expect(await diaryOf(env, 'author', 'author', now)).toMatchObject([{ review: 'Mine.' }]);
 
   await changeViewing(env, 'author', id, { watchedOn: '2026-04-01', rating: '', review: '' }, now);
-  expect(await diaryOf(env, 'author', now)).toMatchObject([{ watchedOn: '2026-04-01', rating: null, review: '' }]);
+  expect(await diaryOf(env, 'author', 'author', now)).toMatchObject([
+    { watchedOn: '2026-04-01', rating: null, review: '' },
+  ]);
   await removeViewing(env, 'author', id);
   expect(db.rows('SELECT * FROM diary_entries')).toEqual([]);
 });
@@ -60,12 +62,12 @@ test('fetches a film again after 5 months, and keeps it if TMDB cannot be asked'
   const { db, env } = setUp();
   await addViewing(env, 'author', viewing, now);
   db.d1.prepare("UPDATE films SET title = 'Old title'").run();
-  const title = async (who: Env, at: number) => (await diaryOf(who, 'author', at))[0]?.film.title;
+  const title = async (who: Env, at: number) => (await diaryOf(who, 'author', 'author', at))[0]?.film.title;
 
   expect(await title(env, now + filmLife - 1)).toBe('Old title');
   expect(await title({ DB: db.d1 } as Env, now + filmLife + 1)).toBe('Old title');
   expect(await title(env, now + filmLife + 1)).toBe('Le Phare de papier');
-  expect(await diaryOf(env, 'author', now)).toHaveLength(1);
+  expect(await diaryOf(env, 'author', 'author', now)).toHaveLength(1);
 });
 
 test('goes on refreshing when TMDB has removed a film', async () => {
@@ -100,10 +102,12 @@ test('the hourly task clears a film it cannot fetch before 6 months, and the dia
   expect(stored()).not.toEqual(empty);
   await keepFilms(down, now + filmLimit + 1);
   expect(stored()).toEqual(empty);
-  expect(await diaryOf(down, 'author', now + filmLimit + 1)).toMatchObject([
+  expect(await diaryOf(down, 'author', 'author', now + filmLimit + 1)).toMatchObject([
     { film: { title: 'Film indisponible pour le moment', poster: null }, rating: 3.5, review: 'Mine.' },
   ]);
-  expect(await diaryOf(env, 'author', now + filmLimit + 1)).toMatchObject([{ film: { title: 'Le Phare de papier' } }]);
+  expect(await diaryOf(env, 'author', 'author', now + filmLimit + 1)).toMatchObject([
+    { film: { title: 'Le Phare de papier' } },
+  ]);
 });
 
 test('the hourly task refreshes old films without anyone visiting', async () => {

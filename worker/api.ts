@@ -39,7 +39,7 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
     case 'GET passkeys':
       return async (member) => ({ passkeys: await listPasskeys(env.DB, member.id) });
     case 'GET diary':
-      return async (member) => ({ entries: await diaryOf(env, member.id, now) });
+      return async (member) => ({ entries: await diaryOf(env, member.id, member.id, now) });
     case 'GET cards':
       return async (member) => ({ cards: await cardsOf(env.DB, member.id) });
     case 'GET members':

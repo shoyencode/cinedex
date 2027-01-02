@@ -9,7 +9,8 @@ const date = (time: number | null) => (time === null ? null : new Date(time).toI
 /** What the member downloads. Public passkey data only, and nothing that would let somebody sign in. */
 export async function exportAccount(db: D1Database, memberId: string) {
   const rows = await memberRows(db, memberId);
-  const { profile, passkeys, sessions, links, diary, categories, scores, watchlist, friends } = rows;
+  const { profile, passkeys, sessions, links, diary, categories, scores, watchlist, friends, filmsKeptForFriends } =
+    rows;
   const requests = friends.filter((friend) => friend.acceptedAt === null);
   const asked = ({ name, askedAt }: (typeof friends)[number]) => ({ name, askedAt: date(askedAt) });
   return {
@@ -33,6 +34,7 @@ export async function exportAccount(db: D1Database, memberId: string) {
       .map(({ name, acceptedAt }) => ({ name, since: date(acceptedAt) })),
     friendRequestsSent: requests.filter((request) => request.askedByYou).map(asked),
     friendRequestsReceived: requests.filter((request) => !request.askedByYou).map(asked),
+    filmsKeptForFriends,
     filmsToSee: watchlist.map((film) => ({ ...film, addedAt: date(film.addedAt) })),
     diary: diary.map(({ entryId, handRating, ...entry }) => ({
       ...entry,

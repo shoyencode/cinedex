@@ -1,4 +1,5 @@
 // Everything about one member, for their export and their deletion. No hash of a token or of a code is read.
+import { bothReviews, reviewDate, reviewText, reviewVisibility, type Visibility } from './reviews';
 
 /** Times are in milliseconds since 1970, ratings in half-stars. */
 export async function memberRows(db: D1Database, memberId: string) {
@@ -9,7 +10,7 @@ export async function memberRows(db: D1Database, memberId: string) {
         .bind(...values)
         .all<T>()
     ).results;
-  const [profile, passkeys, sessions, links, diary, categories, scores, watchlist, friends] = await Promise.all([
+  const [profile, passkeys, sessions, links, diary, categories, scores, watchlist, friends, kept] = await Promise.all([
     all<{ id: string; name: string; role: string; createdAt: number }>(
       'SELECT id, display_name AS name, role, created_at AS createdAt FROM members WHERE id = ?',
       memberId,
@@ -41,11 +42,13 @@ export async function memberRows(db: D1Database, memberId: string) {
       source: string;
       createdAt: number;
       review: string | null;
+      reviewVisibility: Visibility | null;
       reviewUpdatedAt: number | null;
     }>(
       `SELECT e.id AS entryId, f.tmdb_id AS filmId, f.title, f.release_date AS releaseDate, e.watched_on AS watchedOn, e.rating,
-       e.hand_rating AS handRating, e.source, e.created_at AS createdAt, r.body AS review, r.updated_at AS reviewUpdatedAt
-       FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN reviews r ON r.entry_id = e.id
+       e.hand_rating AS handRating, e.source, e.created_at AS createdAt, ${reviewText} AS review,
+       ${reviewVisibility} AS reviewVisibility, ${reviewDate} AS reviewUpdatedAt
+       FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id ${bothReviews}
        WHERE e.member_id = ? ORDER BY e.watched_on, e.created_at`,
       memberId,
     ),
@@ -70,8 +73,24 @@ export async function memberRows(db: D1Database, memberId: string) {
        WHERE f.low_id = ?1 OR f.high_id = ?1 ORDER BY f.created_at, m.display_name`,
       memberId,
     ),
+    all<{ filmId: number }>(
+      'SELECT film_id AS filmId FROM films_kept_for_friends WHERE member_id = ? ORDER BY film_id',
+      memberId,
+    ),
   ]);
-  return { profile: profile[0], passkeys, sessions, links, diary, categories, scores, watchlist, friends };
+  const filmsKeptForFriends = kept.map(({ filmId }) => filmId);
+  return {
+    profile: profile[0],
+    passkeys,
+    sessions,
+    links,
+    diary,
+    categories,
+    scores,
+    watchlist,
+    friends,
+    filmsKeptForFriends,
+  };
 }
 
 /**

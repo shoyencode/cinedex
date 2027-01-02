@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Entry } from './api';
+import { type Entry, readBy } from './api';
 import { Poster } from './Poster';
 import { Stars } from './StarRating';
 
@@ -30,6 +30,7 @@ export function Entries({ entries, actions }: { entries: Entry[]; actions?: (ent
               </p>
             ))}
             {entry.review && <p className="review">{entry.review}</p>}
+            {entry.visibility && <p className="muted">{readBy(entry.visibility)}</p>}
             {actions && <div className="actions">{actions(entry)}</div>}
           </div>
         </li>

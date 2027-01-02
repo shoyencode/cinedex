@@ -16,7 +16,7 @@ export async function requireMember(db: D1Database, request: Request, now: numbe
  * The writes of worker/data/diary.ts name the member too.
  */
 export async function requireOwnEntry(db: D1Database, entryId: string, memberId: string) {
-  const entry = await findEntry(db, entryId);
+  const entry = await findEntry(db, entryId, memberId);
   if (entry?.memberId !== memberId) throw new Refused(404, 'entry-unknown');
   return entry;
 }

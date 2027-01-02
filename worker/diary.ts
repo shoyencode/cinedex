@@ -3,7 +3,7 @@ import { Refused } from './auth/refused';
 import { applies, formCategories } from './categories';
 import { categoriesOf, type Score, scoresOf, writeScore } from './data/categories';
 import { createEntry, deleteEntry, type Entry, entriesOf, findFilm, saveFilm, updateEntry } from './data/diary';
-import { cardViewings } from './data/reviews';
+import { cardViewings, type Visibility } from './data/reviews';
 import type { Env } from './env';
 import { filmLife, refreshFilms } from './films';
 import { filmFromTmdb, shown } from './tmdb';
@@ -33,7 +33,11 @@ function viewing(body: Record<string, unknown>, now: number, undated = false) {
   const review = typeof body.review === 'string' ? body.review.trim() : '';
   if (review.length > reviewLength) throw new Refused(400, 'review');
   const watchedOn = undated && body.watchedOn === '' ? null : watchedDate(body.watchedOn, now);
-  return { watchedOn, rating: halfStars(body.rating), review };
+  // Not sent by a form that shows an untouched « Tous les membres »: one left open cannot undo a later limit.
+  const { visibility } = body;
+  if (visibility !== undefined && visibility !== 'friends' && visibility !== 'members')
+    throw new Refused(400, 'review');
+  return { watchedOn, rating: halfStars(body.rating), review, visibility: visibility as Visibility | undefined };
 }
 
 /** The scores a request sets, in half-stars; null removes one. */
@@ -89,6 +93,7 @@ function toShown(entry: Entry, scores: Score[]) {
     watchedOn: entry.watchedOn,
     rating: entry.rating === null ? null : entry.rating / 2,
     review: entry.review ?? '',
+    ...(entry.visibility && { visibility: entry.visibility }),
     scores: scores
       .filter((score) => score.entryId === entry.id)
       .map(({ categoryId, name, score, deletedAt }) => ({
@@ -101,12 +106,12 @@ function toShown(entry: Entry, scores: Score[]) {
 }
 
 /** The viewings of a member, after fetching again those of their films that are too old. */
-export async function diaryOf(env: Env, memberId: string, now: number) {
-  let entries = await entriesOf(env.DB, memberId);
+export async function diaryOf(env: Env, memberId: string, viewer: string, now: number) {
+  let entries = await entriesOf(env.DB, memberId, viewer);
   const stale = entries.filter((entry) => entry.fetchedAt < now - filmLife).map((entry) => entry.tmdbId);
   if (stale.length) {
     await refreshFilms(env, stale, now);
-    entries = await entriesOf(env.DB, memberId);
+    entries = await entriesOf(env.DB, memberId, viewer);
   }
   const scores = await scoresOf(env.DB, memberId);
   return entries.map((entry) => toShown(entry, scores));

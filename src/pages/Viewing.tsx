@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { type Entry, type Film, post, type Score, sentence, sessionIsStale } from '../api';
+import { type Entry, type Film, post, type Score, sentence, sessionIsStale, type Visibility } from '../api';
 import { BackLink } from '../BackLink';
 import { Loading } from '../Loading';
 import { cameFrom, returnTo } from '../navigate';
@@ -10,6 +10,19 @@ import type { Saved } from './FilmPage';
 
 type Props = { onSaved: (saved: Saved) => void; onSessionChanged: () => void };
 type FormProps = Props & { film: Film; categories?: Score[]; entry?: Entry };
+
+const readers = [
+  ['members', 'Tous les membres'],
+  ['friends', 'Mes amis'],
+] as const;
+
+/**
+ * The choice to send. Untouched, « Tous les membres » is left out, so that a form left open cannot undo a later limit.
+ * « Mes amis » is always sent when the form shows it: the other save may have removed the review that was kept.
+ */
+export function sentVisibility(touched?: Visibility, loaded?: Visibility) {
+  return touched ?? (loaded === 'friends' ? 'friends' : undefined);
+}
 
 function today() {
   const now = new Date();
@@ -23,6 +36,8 @@ function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }
   const [rating, setRating] = useState((entry?.scores?.length ? entry.handRating : entry?.rating) ?? 0);
   const [scores, setScores] = useState(() => Object.fromEntries(categories.map((c) => [c.id, c.score ?? 0])));
   const [review, setReview] = useState(entry?.review ?? '');
+  // Empty until touched.
+  const [visibility, setVisibility] = useState<Visibility>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,6 +68,7 @@ function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }
         handRating: text(rating),
         scores: Object.fromEntries(Object.entries(scores).map(([id, score]) => [id, text(score)])),
         review,
+        visibility: sentVisibility(visibility, entry?.visibility),
       });
       // Not if the person has gone to another screen while it saved.
       if (location.pathname !== from) return;
@@ -109,6 +125,20 @@ function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }
             Critique
             <textarea rows={4} maxLength={5000} value={review} onChange={(e) => setReview(e.target.value)} />
           </label>
+          <fieldset>
+            <legend>Qui peut lire cette critique ?</legend>
+            {readers.map(([value, label]) => (
+              <label key={value} className="choice">
+                <input
+                  type="radio"
+                  name="visibility"
+                  checked={(visibility ?? entry?.visibility ?? 'members') === value}
+                  onChange={() => setVisibility(value)}
+                />
+                {label}
+              </label>
+            ))}
+          </fieldset>
           {error && <p role="alert">{error}</p>}
           <button type="submit" disabled={busy}>
             Enregistrer
