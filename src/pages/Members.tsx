@@ -156,7 +156,7 @@ export function Profile({ memberId, onSessionChanged }: ListProps & { memberId: 
       <h1>{data?.name ?? 'Profil'}</h1>
       {!data && <Loading error={error} retry={load} />}
       {data?.entries.length === 0 && <p>Aucun film pour l'instant.</p>}
-      {!!data?.entries.length && <Entries entries={data.entries} />}
+      {!!data?.entries.length && <Entries entries={data.entries} onSessionChanged={onSessionChanged} />}
       <p>
         <a href="/members">Tous les membres</a>
       </p>

@@ -16,8 +16,13 @@ export const reviewVisibility = `CASE WHEN k.entry_id IS NOT NULL THEN 'friends'
 /** Whether the member `?1` may read the review of the viewing `e`. */
 export const readable = `(k.entry_id IS NULL OR e.member_id = ?1 OR e.member_id IN (${friendIds}))`;
 
+/** How many hearts the review of the viewing `e` has. Only to show where that review is. */
+export const heartsOf = '(SELECT COUNT(*) FROM hearts h WHERE h.entry_id = e.id)';
+/** Whether the member `?1` gave one of them. */
+export const heartedBy = 'EXISTS (SELECT 1 FROM hearts h WHERE h.entry_id = e.id AND h.member_id = ?1)';
+
 /** `id` is that of the viewing, and `rating` is in half-stars. */
-export type Review = { id: string; rating: number | null; text: string };
+export type Review = { id: string; rating: number | null; text: string; hearts: number };
 
 /**
  * How many members rated a film and the average of their own averages, kept by triggers of the database. `shared` is
@@ -40,15 +45,16 @@ const latest = 'ORDER BY e.watched_on DESC, e.created_at DESC';
 
 /** The reviews of a film by this member: one for each viewing that has one. */
 export async function ownReviews(db: D1Database, filmId: number, memberId: string) {
-  const sql = `SELECT e.id, e.rating, ${reviewText} AS text, ${reviewVisibility} AS visibility
+  const sql = `SELECT e.id, e.rating, ${reviewText} AS text, ${reviewVisibility} AS visibility,
+      ${heartsOf} AS hearts
     FROM diary_entries e INDEXED BY diary_entries_film ${bothReviews}
     WHERE e.film_id = ? AND e.member_id = ? AND ${hasReview} ${latest}`;
   return (await db.prepare(sql).bind(filmId, memberId).all<Review & { visibility: Visibility }>()).results;
 }
 
-type Found = Review & { authorId: string; author: string };
+type Found = Review & { authorId: string; author: string; hearted: number };
 const authors = `SELECT id, display_name AS name FROM members WHERE ${visible}`;
-const signed = 'e.id, e.rating, m.id AS authorId, m.name AS author';
+const signed = `e.id, e.rating, m.id AS authorId, m.name AS author, ${heartsOf} AS hearts, ${heartedBy} AS hearted`;
 
 /**
  * The viewings of all the reviews of the friends of `viewer`, who come first on the page, the latest first. Read friend

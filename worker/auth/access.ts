@@ -1,5 +1,6 @@
 import { findCategory } from '../data/categories';
 import { findEntry } from '../data/diary';
+import { isOthersReview } from '../data/hearts';
 import { Refused } from './refused';
 import { currentSession } from './session';
 
@@ -19,6 +20,14 @@ export async function requireOwnEntry(db: D1Database, entryId: string, memberId:
   const entry = await findEntry(db, entryId, memberId);
   if (entry?.memberId !== memberId) throw new Refused(404, 'entry-unknown');
   return entry;
+}
+
+/**
+ * A viewing whose review this member may give a heart to: another member's, that they may read. Any other is answered
+ * as if it did not exist.
+ */
+export async function requireOthersReview(db: D1Database, entryId: string, memberId: string) {
+  if (!(await isOthersReview(db, entryId, memberId))) throw new Refused(404, 'entry-unknown');
 }
 
 /** A category that this member may change or delete: their own, and not deleted yet. */

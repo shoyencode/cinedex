@@ -1,5 +1,15 @@
 // Everything about one member, for their export and their deletion. No hash of a token or of a code is read.
-import { bothReviews, reviewDate, reviewText, reviewVisibility, type Visibility } from './reviews';
+import { visible } from './members';
+import {
+  bothReviews,
+  hasReview,
+  heartsOf,
+  readable,
+  reviewDate,
+  reviewText,
+  reviewVisibility,
+  type Visibility,
+} from './reviews';
 
 /** Times are in milliseconds since 1970, ratings in half-stars. */
 export async function memberRows(db: D1Database, memberId: string) {
@@ -44,10 +54,12 @@ export async function memberRows(db: D1Database, memberId: string) {
       review: string | null;
       reviewVisibility: Visibility | null;
       reviewUpdatedAt: number | null;
+      hearts: number | null;
     }>(
       `SELECT e.id AS entryId, f.tmdb_id AS filmId, f.title, f.release_date AS releaseDate, e.watched_on AS watchedOn, e.rating,
        e.hand_rating AS handRating, e.source, e.created_at AS createdAt, ${reviewText} AS review,
-       ${reviewVisibility} AS reviewVisibility, ${reviewDate} AS reviewUpdatedAt
+       ${reviewVisibility} AS reviewVisibility, ${reviewDate} AS reviewUpdatedAt,
+       CASE WHEN ${hasReview} THEN ${heartsOf} END AS hearts
        FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id ${bothReviews}
        WHERE e.member_id = ? ORDER BY e.watched_on, e.created_at`,
       memberId,
@@ -79,6 +91,14 @@ export async function memberRows(db: D1Database, memberId: string) {
     ),
   ]);
   const filmsKeptForFriends = kept.map(({ filmId }) => filmId);
+  // Only on reviews that the member may still read: a line must not say that a review closed to them is there.
+  const heartsGiven = await all<{ filmId: number; title: string | null; givenOn: string }>(
+    `SELECT f.tmdb_id AS filmId, f.title, date(h.created_at / 1000, 'unixepoch') AS givenOn
+     FROM hearts h JOIN diary_entries e ON e.id = h.entry_id JOIN films f ON f.tmdb_id = e.film_id ${bothReviews}
+     WHERE h.member_id = ?1 AND ${hasReview} AND ${readable}
+     AND EXISTS (SELECT 1 FROM members WHERE id = e.member_id AND ${visible}) ORDER BY h.created_at, h.rowid`,
+    memberId,
+  );
   return {
     profile: profile[0],
     passkeys,
@@ -90,6 +110,7 @@ export async function memberRows(db: D1Database, memberId: string) {
     watchlist,
     friends,
     filmsKeptForFriends,
+    heartsGiven,
   };
 }
 

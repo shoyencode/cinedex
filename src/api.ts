@@ -16,6 +16,10 @@ export type Entry = {
   review: string;
   /** Only for one's own review. */
   visibility?: Visibility;
+  /** Only where there is a review to read: how many members gave it a heart. */
+  hearts?: number;
+  /** Only for the review of another member: whether one of them is the reader's. */
+  hearted?: boolean;
   scores?: Score[];
 };
 

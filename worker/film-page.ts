@@ -31,7 +31,8 @@ export async function reviewsOf(env: Env, filmId: number, viewer: string, from: 
   const room = reviewsAtOnce + 1 - shownIds.length;
   const rest = room ? await othersReviews(env.DB, filmId, viewer, Math.max(0, from - friends.length), room) : [];
   const found = [...first, ...rest.map((review) => ({ ...review, friend: false }))];
-  return { reviews: found.slice(0, reviewsAtOnce).map(withStars), more: found.length > reviewsAtOnce };
+  const reviews = found.slice(0, reviewsAtOnce).map((review) => ({ ...withStars(review), hearted: !!review.hearted }));
+  return { reviews, more: found.length > reviewsAtOnce };
 }
 
 export async function filmPage(env: Env, filmId: number, viewer: string, now: number) {

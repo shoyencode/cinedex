@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { type Film, get, readBy, sentence, sessionIsStale, type Visibility } from '../api';
 import { BackLink } from '../BackLink';
+import { Heart, heartCount } from '../Heart';
 import { Loading } from '../Loading';
 import { Poster } from '../Poster';
 import { Marks, type Rarity, rarityWord } from '../Rarity';
@@ -10,8 +11,8 @@ import { useLoad } from '../useLoad';
 /** What a form has just saved, held by the application until the next screen has read it. */
 export type Saved = { filmId: number; newCard: boolean };
 
-type OwnReview = { id: string; rating: number | null; text: string; visibility: Visibility };
-type Review = Omit<OwnReview, 'visibility'> & { authorId: string; author: string; friend: boolean };
+type OwnReview = { id: string; rating: number | null; text: string; visibility: Visibility; hearts: number };
+type Review = Omit<OwnReview, 'visibility'> & { authorId: string; author: string; friend: boolean; hearted: boolean };
 type Reviews = { reviews: Review[]; more: boolean };
 type Page = Reviews & {
   film: Film;
@@ -103,6 +104,7 @@ function Loaded({ page, onSessionChanged }: { page: Page; onSessionChanged: () =
                 <Note rating={review.rating} />
                 <p className="review">{review.text}</p>
                 <p className="muted">{readBy(review.visibility)}</p>
+                <p className="muted">{heartCount(review.hearts)}</p>
                 <a className="action" href={`/entries/${review.id}`}>
                   Modifier
                 </a>
@@ -204,6 +206,13 @@ function Others({ filmId, first, onSessionChanged }: { filmId: number; first: Re
     setBusy(false);
   }
 
+  // A member who saw the film twice has two reviews here: their buttons are numbered.
+  const about = ({ id, authorId, author }: Review) => {
+    const same = reviews.filter((review) => review.authorId === authorId);
+    const rank = same.length > 1 ? ` (${same.findIndex((review) => review.id === id) + 1} sur ${same.length})` : '';
+    return `critique de ${author}${rank}`;
+  };
+
   return (
     <>
       <ul className="reviews" aria-label="Critiques">
@@ -218,6 +227,13 @@ function Others({ filmId, first, onSessionChanged }: { filmId: number; first: Re
               {review.friend && <span className="tag">Ami</span>} <Note rating={review.rating} />
             </p>
             <p className="review">{review.text}</p>
+            <Heart
+              entryId={review.id}
+              about={about(review)}
+              hearts={review.hearts}
+              hearted={review.hearted}
+              onSessionChanged={onSessionChanged}
+            />
           </li>
         ))}
       </ul>

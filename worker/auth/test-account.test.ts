@@ -94,6 +94,8 @@ const addresses: Record<string, [string, object?]> = {
   'POST entries': ['POST entries', { filmId: 900001, watchedOn: '2026-01-02', rating: null, review: '' }],
   'POST entries :id': ['POST entries/seen', { watchedOn: '2026-01-02', rating: null, review: 'taken' }],
   'POST entries :id delete': ['POST entries/seen/delete'],
+  'POST entries :id heart': ['POST entries/seen/heart'],
+  'POST entries :id unheart': ['POST entries/seen/unheart'],
 };
 /** Every address under /api/auth/. The last one ends the session. */
 const signIn: Record<string, object> = {

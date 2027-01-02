@@ -1,6 +1,15 @@
 // Films, diary entries and reviews. Every value is bound, never written into the SQL.
 import type { TmdbFilm } from '../tmdb';
-import { bothReviews, hasReview, readable, reviewText, reviewVisibility, type Visibility } from './reviews';
+import {
+  bothReviews,
+  hasReview,
+  heartedBy,
+  heartsOf,
+  readable,
+  reviewText,
+  reviewVisibility,
+  type Visibility,
+} from './reviews';
 
 /** `handRating` keeps the note set by hand while category scores replace it in `rating`. */
 export type Viewing = {
@@ -14,7 +23,8 @@ export type Viewing = {
 
 /**
  * A viewing with its film and review. `rating` is in half-stars. The review is empty when whoever looks may not read
- * it, and `visibility` is only there for its author.
+ * it, and `visibility` is only there for its author. `hearts` is null without a review that whoever looks may read, and
+ * `hearted` for its author, who cannot give one.
  */
 export type Entry = {
   id: string;
@@ -30,12 +40,16 @@ export type Entry = {
   handRating: number | null;
   review: string | null;
   visibility: Visibility | null;
+  hearts: number | null;
+  hearted: number | null;
 };
 
 const select = `SELECT e.id, e.member_id AS memberId, f.tmdb_id AS tmdbId, f.title, f.release_date AS releaseDate,
     f.poster_path AS posterPath, f.fetched_at AS fetchedAt, f.genre_ids AS genreIds, e.watched_on AS watchedOn, e.rating,
     e.hand_rating AS handRating, CASE WHEN ${readable} THEN ${reviewText} END AS review,
-    CASE WHEN e.member_id = ?1 THEN ${reviewVisibility} END AS visibility
+    CASE WHEN e.member_id = ?1 THEN ${reviewVisibility} END AS visibility,
+    CASE WHEN ${hasReview} AND ${readable} THEN ${heartsOf} END AS hearts,
+    CASE WHEN e.member_id <> ?1 AND ${hasReview} AND ${readable} THEN ${heartedBy} END AS hearted
   FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id ${bothReviews}`;
 
 /** The viewings of a member as `viewer` may read them, the latest first; those without a date last. */
@@ -144,7 +158,8 @@ function writeReview(db: D1Database, entryId: string, memberId: string, viewing:
   const own = 'SELECT id FROM diary_entries WHERE id = ? AND member_id = ?';
   const remove = (table: string, also = '') =>
     db.prepare(`DELETE FROM ${table} WHERE entry_id IN (${own}) ${also}`).bind(entryId, memberId);
-  if (!review) return [remove('reviews'), remove('friend_reviews')];
+  // A viewing without a review has no heart. A change of text or of readers keeps them.
+  if (!review) return [remove('reviews'), remove('friend_reviews'), remove('hearts')];
   const write = (table: string, where = '') =>
     db
       .prepare(

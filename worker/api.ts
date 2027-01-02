@@ -18,6 +18,7 @@ import { addViewing, changeViewing, diaryOf, ownViewing, removeViewing } from '.
 import type { Env } from './env';
 import { filmPage, reviewsOf } from './film-page';
 import { knownFilm, refreshOldest } from './films';
+import { setHeart } from './hearts';
 import { importRows } from './import';
 import { accept, ask, members, profile, remove } from './members';
 import { popularFilms, searchFilms } from './search';
@@ -97,6 +98,10 @@ function memberRoute(env: Env, request: Request, pathname: string, now: number):
       return async (member) => addViewing(env, member.id, await readBody(request), now);
     case 'POST entries :id':
       return async (member) => changeViewing(env, member.id, id, await readBody(request), now);
+    case 'POST entries :id heart':
+      return (member) => setHeart(env, member.id, id, true, now);
+    case 'POST entries :id unheart':
+      return (member) => setHeart(env, member.id, id, false, now);
     case 'POST entries :id delete':
       return (member) => removeViewing(env, member.id, id);
   }

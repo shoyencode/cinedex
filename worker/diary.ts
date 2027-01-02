@@ -94,6 +94,8 @@ function toShown(entry: Entry, scores: Score[]) {
     rating: entry.rating === null ? null : entry.rating / 2,
     review: entry.review ?? '',
     ...(entry.visibility && { visibility: entry.visibility }),
+    ...(entry.hearts !== null && { hearts: entry.hearts }),
+    ...(entry.hearted !== null && { hearted: !!entry.hearted }),
     scores: scores
       .filter((score) => score.entryId === entry.id)
       .map(({ categoryId, name, score, deletedAt }) => ({

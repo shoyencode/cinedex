@@ -244,6 +244,31 @@ button:disabled {
   white-space: pre-line;
 }
 
+/* A filled shape says that the heart is given, with or without colours. */
+button.heart {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space) / 2);
+  min-height: var(--target);
+}
+
+.heart svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+button.heart[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.heart[aria-pressed="true"] path {
+  fill: currentColor;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
