@@ -31,6 +31,11 @@ export function findSignInKey(db: D1Database) {
   return db.prepare('SELECT key FROM sign_in_key').first<{ key: string }>();
 }
 
+/** Keeps the first key: of two requests at once, both then read the same one. */
+export async function saveSignInKey(db: D1Database, key: string) {
+  await db.prepare('INSERT INTO sign_in_key (id, key) VALUES (1, ?) ON CONFLICT DO NOTHING').bind(key).run();
+}
+
 /** False if this sign-in challenge was already used: of two requests at once, only one inserts it. */
 export async function spendChallenge(db: D1Database, hash: string, expiresAt: number, clearBefore: number) {
   const results = await db.batch([

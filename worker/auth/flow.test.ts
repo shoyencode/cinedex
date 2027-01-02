@@ -249,7 +249,7 @@ async function signInSetup() {
     call('sign-in', { response: await passkey.get(challenge) }, now);
   // Rows inserted, changed or deleted since the database was opened.
   const writes = () => Number(rows('SELECT total_changes() AS n')[0]?.n);
-  return { call, passkey, start, answer, writes, rows };
+  return { call, passkey, start, answer, writes, rows, d1 };
 }
 
 const minutes = 60 * 1000;
@@ -340,4 +340,15 @@ test('used challenges are cleared at a later sign-in', async () => {
 
   expect((await answer(challenge, later)).status).toBe(200);
   expect(rows('SELECT expires_at FROM used_challenges')).toEqual([{ expires_at: later + 5 * minutes }]);
+});
+
+test('each database draws its own key, and a missing one is drawn at the first sign-in', async () => {
+  const key = (database: ReturnType<typeof testDatabase>) => database.rows('SELECT key FROM sign_in_key')[0]?.key;
+  expect(key(testDatabase())).toMatch(/^[0-9A-F]{64}$/);
+  expect(key(testDatabase())).not.toBe(key(testDatabase()));
+
+  const { start, answer, rows, d1 } = await signInSetup();
+  await d1.prepare('DELETE FROM sign_in_key').run();
+  expect((await answer(await start())).status).toBe(200);
+  expect(rows('SELECT 1 FROM sign_in_key')).toHaveLength(1);
 });

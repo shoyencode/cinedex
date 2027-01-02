@@ -12,7 +12,12 @@ export function testDatabase() {
     const run = () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } });
     return {
       bind: (...bound: SQLInputValue[]) => prepare(sql, bound),
-      first: async () => db.prepare(sql).get(...values) ?? null,
+      first: async () => {
+        const row = db.prepare(sql).get(...values) ?? null;
+        // The answer arrives a moment after the read, as with D1: two requests can then cross between them.
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        return row;
+      },
       all: async () => ({ results: db.prepare(sql).all(...values) }),
       run: async () => run(),
       execute: run,

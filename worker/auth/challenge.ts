@@ -1,5 +1,5 @@
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { findSignInKey, saveChallenge, spendChallenge, takeChallenge } from '../data/accounts';
+import { findSignInKey, saveChallenge, saveSignInKey, spendChallenge, takeChallenge } from '../data/accounts';
 import { Refused } from './refused';
 import { hash, newToken } from './tokens';
 
@@ -41,7 +41,12 @@ const signedPart = 24;
 const challengeBytes = signedPart + 32;
 
 async function signInKey(db: D1Database) {
-  const stored = await findSignInKey(db);
+  let stored = await findSignInKey(db);
+  // Migration 0013 draws the key. It is drawn here only for a database that has its tables and not its row.
+  if (!stored) {
+    await saveSignInKey(db, newToken());
+    stored = await findSignInKey(db);
+  }
   if (!stored) throw new Error('No sign-in key');
   const key = new TextEncoder().encode(stored.key);
   return crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
