@@ -55,6 +55,23 @@ test('serves invented films without calling TMDB, ignoring accents', async () =>
   expect(fetch).not.toHaveBeenCalled();
 });
 
+test('puts first the films of the year of a row, which the search by title alone may not reach', async () => {
+  const film = (id: number) => ({ id, title: `Hope ${id}`, release_date: '2001-02-03' });
+  const others = Array.from({ length: 20 }, (_, at) => film(at + 10));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (address) => {
+    const year = new URL(String(address)).searchParams.get('primary_release_year');
+    const results = year === null ? others : year === '2026' ? [film(1), film(2)] : year === '2027' ? [film(10)] : [];
+    return Response.json({ results });
+  });
+
+  const films = await searchFilms(env, { query: 'Hope', year: '2026' });
+
+  expect(films.slice(0, 3).map(({ id }) => id)).toEqual([1, 2, 10]);
+  expect(films).toHaveLength(22);
+  expect(fetch).toHaveBeenCalledTimes(4);
+  await expect(searchFilms(env, { query: 'Hope', year: 'soon' })).rejects.toMatchObject(refusal(400, 'query'));
+});
+
 test('refuses an empty or too long search', async () => {
   for (const query of ['  ', 'a'.repeat(101), 3])
     await expect(searchFilms(env, { query })).rejects.toMatchObject(refusal(400, 'query'));

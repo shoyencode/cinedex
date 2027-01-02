@@ -124,14 +124,16 @@ test('The page of a film gives its overall rating with its source, and the avera
   await expect(rating(page)).toContainText(/3,4\s\/\s5/);
   await expect(rating(page)).toContainText(/d.après TMDB/);
   await expect(rating(page)).toContainText(/3,9\s\/\s5\s*\(2 notes\)/);
+  await expect(toWin(page)).toHaveText(/gagner\s*:\s*Peu commune\b/);
 
-  // From 20 members on, their average is the overall rating.
+  // From 20 members on, their average is the overall rating, and decides the rarity.
   for (let index = 3; index <= 20; index += 1) await addMember(`Other ${index}`, [{ on, note: 6 }]);
   await page.reload();
   await expect(rating(page)).toContainText(/d.après les membres/);
   await expect(rating(page)).toContainText(/3,1\s\/\s5/);
   await expect(rating(page)).toContainText('20 notes');
   await expect(rating(page)).not.toContainText('TMDB');
+  await expect(toWin(page)).toHaveText(/gagner\s*:\s*Commune\b/);
 });
 
 test('The page of a film names the rarity of the card to earn', async ({ page }) => {

@@ -23,11 +23,11 @@ export async function importToSee(env: Env, memberId: string, body: Record<strin
   if (!Array.isArray(rows) || rows.length > rowsPerRequest) throw new Refused(400, 'body');
   const { found, retryAfter } = await findInOrder(env, rows, async (row, search) => {
     const film = titled(row);
-    return film ? search(film.name, film.year) : 'values';
+    return film ? search(film) : 'values';
   });
   const films: TmdbFilm[] = [];
   const refused: number[] = [];
-  const reasons: ('values' | 'none' | 'several')[] = [];
+  const reasons: ('values' | 'none' | 'several' | 'series')[] = [];
   const chosen = new Map<number, ReturnType<typeof shown>>();
   for (const [index, result] of found.entries()) {
     if (typeof result === 'string') {

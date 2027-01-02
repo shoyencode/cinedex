@@ -89,6 +89,22 @@ export async function searchTmdb(env: Env, title: string, more: Record<string, s
   return results.map(toFilm);
 }
 
+/** The titles of the series that TMDB finds for this name, first aired in this year. One call. */
+export async function searchSeries(env: Env, name: string, year: number): Promise<string[][]> {
+  if (env.TMDB_FIXTURES === '1') return [];
+  type Series = { name: string; original_name?: string; first_air_date?: string };
+  const { results } = await ask<{ results: Series[] }>(env, 'search/tv', {
+    query: name,
+    include_adult: 'false',
+    first_air_date_year: String(year),
+    // Letterboxd's titles are the English ones.
+    language: 'en-US',
+  });
+  return results
+    .filter((series) => series.first_air_date?.startsWith(String(year)))
+    .map((series) => [series.name, series.original_name ?? series.name]);
+}
+
 /** The films most watched this week. */
 export async function popularTmdb(env: Env): Promise<TmdbFilm[]> {
   if (env.TMDB_FIXTURES === '1') return fixtures;

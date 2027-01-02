@@ -39,8 +39,7 @@ export async function fillViewing(page: Page, { date, rating, review }: Viewing)
 }
 
 /** On the page of a film: what opens the form that adds it to the diary. */
-export const toReview = (page: Page) =>
-  page.getByRole('link', { name: 'Noter et critiquer' }).or(page.getByRole('button', { name: 'Noter et critiquer' }));
+export const toReview = (page: Page) => page.getByRole('link', { name: 'Noter et critiquer' });
 
 /** After a film was chosen: from the page of the film, shows the form that adds it. */
 export async function openForm(page: Page, title: string) {

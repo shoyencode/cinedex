@@ -19,12 +19,30 @@ export const test = base.extend<{ rules: undefined }>({
   ],
 });
 
-/** Automatic accessibility check (WCAG 2.2 AA) of what the page shows right now. */
+/** Automatic accessibility check (WCAG 2.2 AA) of what the page shows right now, then two faults that it does not see. */
 export async function checkAccessibility(page: Page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map(({ id, help, nodes }) => `${id}: ${help} (${nodes.length})`)).toEqual([]);
+
+  // Only the fields that open a keyboard or a list: the others never make an iPhone zoom.
+  const others = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'];
+  const fields = page.locator(
+    `:is(input, textarea, select):enabled${others.map((type) => `:not([type=${type}])`).join('')}`,
+  );
+  const smallFields = await fields.evaluateAll((all) =>
+    all
+      .filter((field) => field.checkVisibility({ visibilityProperty: true }))
+      .filter((field) => Number.parseFloat(getComputedStyle(field).fontSize) < 16)
+      .map((field) => `${field.outerHTML.slice(0, 80)}: ${getComputedStyle(field).fontSize}`),
+  );
+  expect(smallFields, 'fields under 16 px: an iPhone zooms the page when one is tapped').toEqual([]);
+
+  const buttons = (await page.locator('body').ariaSnapshot()).matchAll(/^\s*- '?button "((?:[^"\\]|\\.)*)"/gm);
+  const names = [...buttons].map(([, name]) => name);
+  const twice = names.filter((name, index) => names.indexOf(name) !== index);
+  expect(twice, 'buttons with the same name: nobody can tell which one acts on what').toEqual([]);
 }
 
 /** From now on the server keeps its data until `release` is called. */
