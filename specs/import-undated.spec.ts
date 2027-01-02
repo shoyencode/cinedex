@@ -1,6 +1,15 @@
 import type { Locator, Page } from '@playwright/test';
-import { createCategory, expectScore, openCategories, save, score } from './categories';
-import { deleteViewing, entries, lighthouse, logViewing, midnight, openNewViewing, openViewing } from './films';
+import { createCategory, expectScore, openCategories, score } from './categories';
+import {
+  deleteViewing,
+  entries,
+  lighthouse,
+  logViewing,
+  midnight,
+  openNewViewing,
+  openViewing,
+  saveChange,
+} from './films';
 import { csv, diaryCsv, done, fileField, notImported, openDiary, openImport, type Row, reviewsCsv } from './import';
 import { tmdbServer } from './import-server';
 import { join } from './members';
@@ -226,14 +235,14 @@ test('A viewing without a date can be changed, given a date or deleted, and a da
   await expect(date).toHaveValue('');
   await page.getByLabel('Critique').fill('Changed, still no day.');
   await score(page, 'Invented sound', 3);
-  await save(page);
+  await saveChange(page);
   await expectUndated(entry(page, lighthouse), '3', 'Changed, still no day.');
 
   await openViewing(page, lighthouse);
   await expectScore(page, 'Invented sound', 3);
   await date.fill('2026-03-12');
   const request = page.waitForRequest((one) => one.url().includes('/api/entries/') && one.method() === 'POST');
-  await save(page);
+  await saveChange(page);
   const dated = await request;
   await expect(entry(page, lighthouse)).toContainText('2026');
 
