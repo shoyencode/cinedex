@@ -1,4 +1,4 @@
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page, Response } from '@playwright/test';
 import { deleteAccount, download, openMyData, otherPerson, values } from './account';
 import { interceptWrite, replay } from './devices';
 import { join } from './members';
@@ -183,10 +183,30 @@ test('Only the member concerned can accept a request or end a friendship', async
   await sees(page, asked.name, 'none');
 });
 
+/** Everything the API answers while « Membres », then the profile of this member, open and load. */
+async function sent(page: Page, name: string) {
+  const answers: Promise<string>[] = [];
+  const keep = (response: Response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/api/')) answers.push(response.text().then((body) => pathname + body));
+  };
+  page.on('response', keep);
+  await showMembers(page, name);
+  await line(page, name).getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+  await expect(page.getByText(/aucun film/i)).toBeVisible();
+  page.off('response', keep);
+  // The same answer may be asked for more than once.
+  return [...new Set(await Promise.all(answers))].sort();
+}
+
 test('A member sees their own friends and requests, never those of others', async ({ page, browser }) => {
   const [me, one, two, three] = (await members(page, browser, 4)).all as [Member, Member, Member, Member];
+  const before = await sent(page, one.name);
+  expect(before.join()).toContain(one.name);
   await befriend(one, two);
   await request(three, two);
+  expect(await sent(page, one.name), 'nothing about the others reaches this member').toEqual(before);
   await sees(page, one.name, 'none');
   await shows(page, two.name, 'none');
   await shows(page, three.name, 'none');
@@ -220,10 +240,13 @@ test('A test account can neither ask nor be asked to be a friend', async ({ page
 });
 
 test('On the page of a film the reviews of friends come first, marked Ami', async ({ page, browser }) => {
-  const { server, all } = await members(page, browser, 3);
-  const [me, friend, pending] = all as [Member, Member, Member];
+  const { server, all } = await members(page, browser, 4);
+  const [me, friend, pending, asker] = all as [Member, Member, Member, Member];
   await befriend(me, friend);
+  await befriend(asker, me);
   await request(pending, me);
+  // A friendship of others marks nobody.
+  await befriend(pending, friend);
 
   const film = `INSERT INTO films (tmdb_id, title, release_date, genre_ids, fetched_at)
     VALUES (900001, 'Le Phare de papier', '1998-05-06', '[18]', ?)`;
@@ -238,6 +261,7 @@ test('On the page of a film the reviews of friends come first, marked Ami', asyn
   }
   // The friend saw it first: more reviews than one answer holds are more recent.
   await review(friend.name, '2026-01-10', 'By a friend.');
+  await review(asker.name, '2026-01-09', 'By a friend who asked.');
   await review(pending.name, '2026-04-10', 'By someone who only asked.');
   for (let index = 10; index <= 30; index += 1) {
     await server.rows(
@@ -254,49 +278,56 @@ test('On the page of a film the reviews of friends come first, marked Ami', asyn
   await expect(reviews).toHaveCount(20);
   await expect(reviews.first()).toContainText('By a friend.');
   await expect(reviews.first().getByText('Ami', { exact: true })).toBeVisible();
-  await expect(reviews.nth(1)).toContainText('By someone who only asked.');
-  await expect(reviews.nth(2)).toContainText('Review number 30.');
-  await expect(mark).toHaveCount(1);
+  await expect(reviews.nth(1)).toContainText('By a friend who asked.');
+  await expect(reviews.nth(2)).toContainText('By someone who only asked.');
+  await expect(reviews.nth(3)).toContainText('Review number 30.');
+  await expect(mark).toHaveCount(2);
   await checkAccessibility(page);
   await page.getByRole('button', { name: 'Voir plus de critiques' }).click();
-  await expect(reviews).toHaveCount(23);
+  await expect(reviews).toHaveCount(24);
   await expect(reviews.filter({ hasText: 'By a friend.' })).toHaveCount(1);
-  await expect(mark).toHaveCount(1);
+  await expect(mark).toHaveCount(2);
 
   await showMembers(page, friend.name);
   await end(me, friend);
   await shows(page, friend.name, 'none');
   await page.goto('/films/900001');
-  await expect(reviews.first()).toContainText('By someone who only asked.');
-  await expect(mark).toHaveCount(0);
+  await expect(reviews.first()).toContainText('By a friend who asked.');
+  await expect(reviews.nth(1)).toContainText('By someone who only asked.');
+  await expect(mark).toHaveCount(1);
 });
 
 test('The export lists friends and requests by name, and deleting an account removes them', async ({
   page,
   browser,
 }) => {
-  const { server, all } = await members(page, browser, 5);
-  const [me, friend, asked, asking, stranger] = all as [Member, Member, Member, Member, Member];
+  const { server, all } = await members(page, browser, 6);
+  const [me, friend, asked, asking, stranger, asker] = all as [Member, Member, Member, Member, Member, Member];
   await befriend(me, friend);
+  await befriend(asker, me);
   await request(me, asked);
   await request(asking, me);
+  await request(asked, stranger);
   await openMyData(page);
   const names = values((await download(page)).data);
-  for (const { name } of [friend, asked, asking]) expect(names).toContain(name);
+  for (const { name } of [friend, asker, asked, asking]) expect(names).toContain(name);
   expect(names).not.toContain(stranger.name);
 
-  const [row] = await server.rows('SELECT id FROM members WHERE display_name = ?', friend.name);
-  await openMyData(friend.page);
-  await deleteAccount(friend.page);
-  const tables = await server.rows(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '!_cf%' ESCAPE '!'",
-  );
-  for (const { name } of tables) {
-    const held = await server.rows(`SELECT * FROM "${name}"`);
-    expect(values(held), `rows of ${name}`).not.toContain(row?.id);
+  // One who was asked and accepted, one still asked, and one who asked: each leaves nothing behind.
+  for (const gone of [friend, asker, asked, asking]) {
+    const [row] = await server.rows('SELECT id FROM members WHERE display_name = ?', gone.name);
+    await openMyData(gone.page);
+    await deleteAccount(gone.page);
+    const tables = await server.rows(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '!_cf%' ESCAPE '!'",
+    );
+    for (const { name } of tables) {
+      const held = await server.rows(`SELECT * FROM "${name}"`);
+      expect(values(held), `rows of ${name}`).not.toContain(row?.id);
+    }
+    await openMyData(page);
+    expect((await download(page)).text).not.toContain(gone.name);
   }
-  await openMyData(page);
-  expect((await download(page)).text).not.toContain(friend.name);
 });
 
 test('The privacy page names friends and friend requests', async ({ page }) => {
@@ -313,6 +344,32 @@ test('Membres says when there is nobody else, and when a request could not be se
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Membres');
   await expect(page.getByText(/aucun autre membre/i)).toBeVisible({ timeout: 1000 });
   await checkAccessibility(page);
+
+  // The list alone is held, then cut: the rest still answers from the server of this test.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/members', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.reload();
+  await expect(
+    page
+      .getByRole('main')
+      .getByRole('status')
+      .filter({ hasText: /chargement/i }),
+  ).toBeVisible();
+  await checkAccessibility(page);
+  release();
+  await expect(page.getByText(/aucun autre membre/i)).toBeVisible();
+  await page.unroute('**/api/members');
+  await page.route('**/api/members', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole('alert').filter({ hasText: /réessayez/i })).toBeVisible();
+  await checkAccessibility(page);
+  await page.unroute('**/api/members');
 
   const other = await otherPerson(browser, server);
   const name = await join(other);
