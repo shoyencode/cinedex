@@ -1,7 +1,7 @@
 // The writes of an import. One statement per table, whatever the number of rows: the free tier of D1 limits the
 // queries of one request.
 import type { TmdbFilm } from '../tmdb';
-import { bothReviews } from './reviews';
+import { bothReviews, hasReview } from './reviews';
 
 /** A viewing read from a file. `rating` is in half-stars; an empty review is none. */
 export type Imported = { id: string; filmId: number; watchedOn: string | null; rating: number | null; review: string };
@@ -70,6 +70,13 @@ export async function importViewings(
           (SELECT 1 FROM diary_entries e WHERE e.member_id = ? AND e.film_id = s.film AND (s.day IS NULL OR e.watched_on = s.day))`,
       )
       .bind(memberId, now, rows, memberId),
+    // A viewing that gets a review starts with no heart, even after an older version emptied one and left them.
+    db
+      .prepare(
+        `DELETE FROM hearts WHERE entry_id IN (SELECT e.id FROM (${sent}) AS s JOIN diary_entries e
+        ON e.member_id = ? AND e.film_id = s.film AND e.watched_on IS s.day ${bothReviews} WHERE NOT ${hasReview})`,
+      )
+      .bind(rows, memberId),
     // Those kept for friends first: the second statement leaves their films alone.
     addReviews('friend_reviews', keeps),
     addReviews('reviews', `NOT ${keeps}`),

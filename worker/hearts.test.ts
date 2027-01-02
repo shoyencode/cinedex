@@ -1,6 +1,7 @@
 // What no acceptance test reaches about the hearts on reviews (issue #112).
 import { expect, test } from 'vitest';
 import { exportAccount } from './auth/account';
+import { changeViewing } from './diary';
 import { setHeart } from './hearts';
 import { testDatabase } from './test-db';
 
@@ -41,4 +42,10 @@ test('a heart left by a version that does not know hearts counts only while ther
 
   expect(await given(db.d1)).toEqual([]);
   expect((await exportAccount(db.d1, 'a')).diary).toMatchObject([{ hearts: null }]);
+
+  // Written again, on the new version: it is another review.
+  const written = { watchedOn: '', rating: '', review: 'Other words.' };
+  await changeViewing({ DB: db.d1 } as never, 'a', 'e', written, now);
+
+  expect(db.rows('SELECT * FROM hearts')).toEqual([]);
 });

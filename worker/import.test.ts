@@ -33,7 +33,7 @@ describe('importRows', () => {
     expect(answer).toMatchObject({ refused: [], reasons: [], retryAfter: undefined });
     expect(answer.processed).toBe(3);
     expect(fetch.mock.calls.length).toBeLessThanOrEqual(50);
-    expect(queries).toHaveBeenCalledTimes(5);
+    expect(queries).toHaveBeenCalledTimes(6);
     const count = 'SELECT COUNT(*) AS n FROM diary_entries e JOIN reviews r ON r.entry_id = e.id';
     expect(read(count)).toEqual([{ n: 3 }]);
   });

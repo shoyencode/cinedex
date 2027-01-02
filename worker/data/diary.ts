@@ -169,16 +169,22 @@ function writeReview(db: D1Database, entryId: string, memberId: string, viewing:
       )
       .bind(review, now, entryId, memberId);
   const kept = 'EXISTS (SELECT 1 FROM friend_reviews k WHERE k.entry_id = diary_entries.id)';
-  if (visibility === 'friends') return [remove('reviews'), write('friend_reviews')];
+  // First: a viewing that gets a review starts with no heart, even after an older version emptied one and left them.
+  const fresh = remove(
+    'hearts',
+    'AND entry_id NOT IN (SELECT entry_id FROM reviews) AND entry_id NOT IN (SELECT entry_id FROM friend_reviews)',
+  );
+  if (visibility === 'friends') return [fresh, remove('reviews'), write('friend_reviews')];
   if (visibility === 'members') {
     // Chosen by the author: an import may open the reviews of this film again, unless another is kept for friends.
     const forget = `DELETE FROM films_kept_for_friends WHERE member_id = ?2
       AND film_id = (SELECT film_id FROM diary_entries WHERE id = ?1 AND member_id = ?2)
       AND NOT EXISTS (SELECT 1 FROM diary_entries e WHERE e.member_id = ?2
         AND e.film_id = films_kept_for_friends.film_id AND e.reviewed_for_friends = 1)`;
-    return [remove('friend_reviews'), write('reviews'), db.prepare(forget).bind(entryId, memberId)];
+    return [fresh, remove('friend_reviews'), write('reviews'), db.prepare(forget).bind(entryId, memberId)];
   }
   return [
+    fresh,
     write('friend_reviews', `AND ${kept}`),
     remove('reviews', 'AND entry_id IN (SELECT entry_id FROM friend_reviews)'),
     write('reviews', `AND NOT ${kept}`),
