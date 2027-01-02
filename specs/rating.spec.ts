@@ -1,5 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
-import { entries, lighthouse, logViewing, openNewViewing, openViewing, saveToDiary, showDiary } from './films';
+import {
+  entries,
+  lighthouse,
+  logViewing,
+  openNewViewing,
+  openViewing,
+  saveChange,
+  saveToDiary,
+  showDiary,
+} from './films';
 import { join } from './members';
 import { checkAccessibility, expect, test } from './support';
 
@@ -119,7 +128,7 @@ test('A member finds the rating of a viewing on its stars and can remove it', as
   await expectRating(page, '4,5 sur 5');
   await stars(page).press('Home');
   await expectRating(page, 'Sans note');
-  await save(page);
+  await saveChange(page);
 
   await page.reload();
   await expect(entries(page)).toContainText(['Sans note']);

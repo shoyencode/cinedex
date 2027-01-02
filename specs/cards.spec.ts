@@ -1,6 +1,6 @@
 import { addViewing, card, cards, cardsLink, clocks, dailyTask, editViewing, openCards, save } from './cards';
 import { createCategory, openCategories, score } from './categories';
-import { deleteViewing, entries, lighthouse, midnight, openNewViewing, openViewing } from './films';
+import { deleteViewing, entries, lighthouse, midnight, openNewViewing, openViewing, saveChange } from './films';
 import { join } from './members';
 import { privateServer } from './private-server';
 import { checkAccessibility, cutData, expect, holdData, test } from './support';
@@ -51,14 +51,14 @@ test('A card goes with its last viewing that has both a note and a review', asyn
 
   await editViewing(page, 'First time.');
   await page.getByLabel('Critique').fill('');
-  await save(page);
+  await saveChange(page);
   await openCards(page);
   await expect(cards(page)).toHaveCount(2);
 
   await page.getByRole('link', { name: 'Journal', exact: true }).click();
   await editViewing(page, 'Second time.');
   await page.getByLabel(/^Note/).fill('0');
-  await save(page);
+  await saveChange(page);
   // The diary keeps what was not removed.
   await expect(entries(page).filter({ hasText: 'Second time.' })).toContainText('Sans note');
   await openCards(page);
@@ -89,7 +89,7 @@ test('A note that comes from category scores earns a card like one set by hand',
   await page.getByRole('link', { name: 'Journal', exact: true }).click();
   await openViewing(page, lighthouse);
   await score(page, 'Scénario', 0);
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['Sans note']);
   await openCards(page);
   await expect(page.getByText(/aucune carte/i)).toBeVisible();
