@@ -1,1 +1,16 @@
-[]
+[
+  "The viewing form asks who can read the review, with all members chosen for a new one",
+  "A review written before this choice is for all members, and its author can keep it for friends",
+  "An imported review is for all members, and importing the file again never opens one kept for friends",
+  "A review kept for friends reaches its author and their friends only, on every screen",
+  "On the page of a film, a friend's review kept for friends comes first, marked Ami",
+  "Nothing tells the other members that a review kept for friends exists",
+  "When a friendship ends, the reviews kept for friends close at once on both sides",
+  "The author sees on each of their reviews who can read it",
+  "A review kept for friends earns a card like any other",
+  "The data export gives the visibility of each review",
+  "The database keeps a review for friends outside the table of reviews for all members",
+  "A return to the version before shows no review kept for friends to anyone else",
+  "A viewing reviewed in both places stays for friends, with the more recent text",
+  "The privacy page says who reads which review"
+]
