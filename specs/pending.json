@@ -1,1 +1,13 @@
-[]
+[
+  "Membres shows one state for each member, and a request received comes first",
+  "A refused member sees no message about it, and can ask again",
+  "Two requests that cross make one friendship",
+  "Either friend ends a friendship and a request can be withdrawn, at once and without a message",
+  "Only the member concerned can accept a request or end a friendship",
+  "A member sees their own friends and requests, never those of others",
+  "A test account can neither ask nor be asked to be a friend",
+  "On the page of a film the reviews of friends come first, marked Ami",
+  "The export lists friends and requests by name, and deleting an account removes them",
+  "The privacy page names friends and friend requests",
+  "Membres says when there is nobody else, and when a request could not be sent"
+]
