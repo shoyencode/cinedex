@@ -1,6 +1,15 @@
 import type { Page, Request } from '@playwright/test';
 import { save } from './cards';
-import { deleteViewing, entries, lighthouse, logViewing, midnight, openNewViewing, openViewing } from './films';
+import {
+  deleteViewing,
+  entries,
+  lighthouse,
+  logViewing,
+  midnight,
+  openNewViewing,
+  openViewing,
+  saveChange,
+} from './films';
 import {
   csv,
   diaryColumns,
@@ -162,7 +171,7 @@ test('A viewing that was deleted, or whose date changed, comes back with the nex
   await expect(entries(page)).toHaveCount(1);
   await openViewing(page, midnight);
   await page.getByLabel('Date de visionnage').fill('2026-04-02');
-  await save(page);
+  await saveChange(page);
 
   await importFile(page, file);
   await openDiary(page);

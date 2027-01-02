@@ -10,6 +10,7 @@ import {
   midnight,
   openNewViewing,
   openViewing,
+  saveChange,
 } from './films';
 import { join } from './members';
 import { checkAccessibility, expect, test } from './support';
@@ -27,7 +28,7 @@ async function notedByHand(page: Page) {
 async function saveScore(page: Page, value: number) {
   await openViewing(page, lighthouse);
   await score(page, 'Scénario', value);
-  await save(page);
+  await saveChange(page);
 }
 
 /** What the slider of the note set by hand says, once the only score is cleared on a saved viewing. */
@@ -44,7 +45,7 @@ test('Clearing the scores of a saved viewing gives back the note set by hand', a
   await expect(entries(page)).toContainText(['2 / 5']);
 
   await expectGivenBack(page, '4,5 sur 5');
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['4,5 / 5']);
   await openViewing(page, lighthouse);
   await expect(handNote(page)).toHaveAttribute('aria-valuetext', '4,5 sur 5');
@@ -70,7 +71,7 @@ test('The note given back can be changed or removed, and the form shows what is 
   await saveScore(page, 2);
   await expectGivenBack(page, '4,5 sur 5');
   await handNote(page).fill('3');
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['3 / 5']);
 
   await saveScore(page, 2);
@@ -78,11 +79,11 @@ test('The note given back can be changed or removed, and the form shows what is 
   // Changed and scored again before saving: the new note is the one kept.
   await handNote(page).fill('1');
   await score(page, 'Scénario', 5);
-  await save(page);
+  await saveChange(page);
   await expectGivenBack(page, '1 sur 5');
 
   await handNote(page).fill('0');
-  await save(page);
+  await saveChange(page);
   await expect(entries(page)).toContainText(['Sans note']);
   await saveScore(page, 2);
   await expectGivenBack(page, 'Sans note');
