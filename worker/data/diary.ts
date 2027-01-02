@@ -8,7 +8,8 @@ export type Viewing = {
   rating: number | null;
   handRating: number | null;
   review: string;
-  visibility: Visibility;
+  /** Not said: a review stays where it is, and a new one is for all members. */
+  visibility?: Visibility;
 };
 
 /**
@@ -134,18 +135,39 @@ export async function reviewedFilms(db: D1Database, memberId: string) {
   return (await db.prepare(sql).bind(memberId).all<ReviewedFilm>()).results;
 }
 
-/** Puts the review in the place of its visibility and takes it from the other: one batch, never both, never neither. */
+/**
+ * Puts the review in the place of its visibility and takes it from the other. All in the batch of the viewing, so the
+ * text is never in both nor lost, and a visibility not said is read where it is written: no other save comes between.
+ */
 function writeReview(db: D1Database, entryId: string, memberId: string, viewing: Viewing, now: number) {
   const { review, visibility } = viewing;
   const own = 'SELECT id FROM diary_entries WHERE id = ? AND member_id = ?';
-  const remove = (table: string) =>
-    db.prepare(`DELETE FROM ${table} WHERE entry_id IN (${own})`).bind(entryId, memberId);
+  const remove = (table: string, also = '') =>
+    db.prepare(`DELETE FROM ${table} WHERE entry_id IN (${own}) ${also}`).bind(entryId, memberId);
   if (!review) return [remove('reviews'), remove('friend_reviews')];
-  const [table, other] = visibility === 'friends' ? ['friend_reviews', 'reviews'] : ['reviews', 'friend_reviews'];
-  const sql = `INSERT INTO ${table} (entry_id, body, updated_at) SELECT id, ?, ? FROM diary_entries
-    WHERE id = ? AND member_id = ?
-    ON CONFLICT (entry_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`;
-  return [remove(other as string), db.prepare(sql).bind(review, now, entryId, memberId)];
+  const write = (table: string, where = '') =>
+    db
+      .prepare(
+        `INSERT INTO ${table} (entry_id, body, updated_at) SELECT id, ?, ? FROM diary_entries
+        WHERE id = ? AND member_id = ? ${where}
+        ON CONFLICT (entry_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`,
+      )
+      .bind(review, now, entryId, memberId);
+  const kept = 'EXISTS (SELECT 1 FROM friend_reviews k WHERE k.entry_id = diary_entries.id)';
+  if (visibility === 'friends') return [remove('reviews'), write('friend_reviews')];
+  if (visibility === 'members') {
+    // Chosen by the author: an import may open the reviews of this film again, unless another is kept for friends.
+    const forget = `DELETE FROM films_kept_for_friends WHERE member_id = ?2
+      AND film_id = (SELECT film_id FROM diary_entries WHERE id = ?1 AND member_id = ?2)
+      AND NOT EXISTS (SELECT 1 FROM diary_entries e WHERE e.member_id = ?2
+        AND e.film_id = films_kept_for_friends.film_id AND e.reviewed_for_friends = 1)`;
+    return [remove('friend_reviews'), write('reviews'), db.prepare(forget).bind(entryId, memberId)];
+  }
+  return [
+    write('friend_reviews', `AND ${kept}`),
+    remove('reviews', 'AND entry_id IN (SELECT entry_id FROM friend_reviews)'),
+    write('reviews', `AND NOT ${kept}`),
+  ];
 }
 
 export async function createEntry(

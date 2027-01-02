@@ -10,7 +10,7 @@ export async function memberRows(db: D1Database, memberId: string) {
         .bind(...values)
         .all<T>()
     ).results;
-  const [profile, passkeys, sessions, links, diary, categories, scores, watchlist, friends] = await Promise.all([
+  const [profile, passkeys, sessions, links, diary, categories, scores, watchlist, friends, kept] = await Promise.all([
     all<{ id: string; name: string; role: string; createdAt: number }>(
       'SELECT id, display_name AS name, role, created_at AS createdAt FROM members WHERE id = ?',
       memberId,
@@ -73,8 +73,24 @@ export async function memberRows(db: D1Database, memberId: string) {
        WHERE f.low_id = ?1 OR f.high_id = ?1 ORDER BY f.created_at, m.display_name`,
       memberId,
     ),
+    all<{ filmId: number }>(
+      'SELECT film_id AS filmId FROM films_kept_for_friends WHERE member_id = ? ORDER BY film_id',
+      memberId,
+    ),
   ]);
-  return { profile: profile[0], passkeys, sessions, links, diary, categories, scores, watchlist, friends };
+  const filmsKeptForFriends = kept.map(({ filmId }) => filmId);
+  return {
+    profile: profile[0],
+    passkeys,
+    sessions,
+    links,
+    diary,
+    categories,
+    scores,
+    watchlist,
+    friends,
+    filmsKeptForFriends,
+  };
 }
 
 /**

@@ -28,17 +28,16 @@ export function halfStars(value: unknown) {
   return halves;
 }
 
-/**
- * `undated`: the viewing changed has no date, and may stay so. `kept`: who reads the review now, which stays when the
- * request does not say, as one from a page opened before this choice.
- */
-function viewing(body: Record<string, unknown>, now: number, undated = false, kept: Visibility = 'members') {
+/** `undated`: the viewing changed has no date, and may stay so. */
+function viewing(body: Record<string, unknown>, now: number, undated = false) {
   const review = typeof body.review === 'string' ? body.review.trim() : '';
   if (review.length > reviewLength) throw new Refused(400, 'review');
   const watchedOn = undated && body.watchedOn === '' ? null : watchedDate(body.watchedOn, now);
-  const visibility = body.visibility ?? kept;
-  if (visibility !== 'friends' && visibility !== 'members') throw new Refused(400, 'review');
-  return { watchedOn, rating: halfStars(body.rating), review, visibility: visibility as Visibility };
+  // Only sent when the author touches the choice: a form left open cannot undo a later one.
+  const { visibility } = body;
+  if (visibility !== undefined && visibility !== 'friends' && visibility !== 'members')
+    throw new Refused(400, 'review');
+  return { watchedOn, rating: halfStars(body.rating), review, visibility: visibility as Visibility | undefined };
 }
 
 /** The scores a request sets, in half-stars; null removes one. */
@@ -149,7 +148,7 @@ export async function changeViewing(
   now: number,
 ) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
-  const values = viewing(body, now, entry.watchedOn === null, entry.visibility ?? 'members');
+  const values = viewing(body, now, entry.watchedOn === null);
   const sent = sentScores(body);
   const { genreIds } = entry;
   const { note, writes } = await scored(

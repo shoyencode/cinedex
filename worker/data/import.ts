@@ -31,8 +31,8 @@ export function saveFilms(db: D1Database, films: TmdbFilm[], now: number) {
  * only fills one without a date. Nothing written is replaced. `viewings` holds each film and day once, and never a
  * film both with and without a date.
  *
- * A review is for all members, except on a film where this member keeps one for friends: there it is kept for friends
- * too, so that a file imported again never opens one, even after its viewing changed date or its text changed.
+ * A review is for all members, except on a film where this member has kept one for friends: there it is kept for
+ * friends too, so that a file imported again never opens one, even after its viewing was changed, emptied or deleted.
  */
 export async function importViewings(
   db: D1Database,
@@ -42,8 +42,7 @@ export async function importViewings(
   now: number,
 ) {
   const rows = JSON.stringify(viewings);
-  const keeps = `EXISTS (SELECT 1 FROM diary_entries x INDEXED BY diary_entries_kept
-    WHERE x.film_id = s.film AND x.member_id = ?3 AND x.reviewed_for_friends = 1)`;
+  const keeps = 'EXISTS (SELECT 1 FROM films_kept_for_friends x WHERE x.member_id = ?3 AND x.film_id = s.film)';
   // One review for each row of the file, on the first viewing of its film and day, if none of them has one.
   const addReviews = (table: string, where: string) =>
     db

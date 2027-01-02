@@ -60,15 +60,15 @@ export async function friendsReviewIds(db: D1Database, filmId: number, viewer: s
     `SELECT e.id, e.watched_on AS watchedOn, e.created_at AS createdAt FROM (${friendIds}) friend
     CROSS JOIN diary_entries e INDEXED BY ${index} ON e.film_id = ?2 AND e.member_id = friend.id
     WHERE e.${mark} = 1`;
-  // UNION: a viewing with both marks comes once.
+  // UNION ALL: a plain UNION reads every row again to compare them. A viewing with both marks is dropped below.
   const sql = `${marked('diary_entries_friends', 'reviewed')}
-    UNION ${marked('diary_entries_kept', 'reviewed_for_friends')}`;
+    UNION ALL ${marked('diary_entries_kept', 'reviewed_for_friends')}`;
   type Seen = { id: string; watchedOn: string | null; createdAt: number };
   const { results } = await db.prepare(sql).bind(viewer, filmId).all<Seen>();
   // The order of `latest`: a viewing without a date is the oldest.
   const date = ({ watchedOn }: Seen) => watchedOn ?? '';
   results.sort((a, b) => (date(a) === date(b) ? b.createdAt - a.createdAt : date(a) < date(b) ? 1 : -1));
-  return results.map(({ id }) => id);
+  return [...new Set(results.map(({ id }) => id))];
 }
 
 /** The reviews of these viewings that `viewer` may see, in the order given. */

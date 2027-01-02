@@ -28,7 +28,8 @@ function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }
   const [rating, setRating] = useState((entry?.scores?.length ? entry.handRating : entry?.rating) ?? 0);
   const [scores, setScores] = useState(() => Object.fromEntries(categories.map((c) => [c.id, c.score ?? 0])));
   const [review, setReview] = useState(entry?.review ?? '');
-  const [visibility, setVisibility] = useState<Visibility>(entry?.visibility ?? 'members');
+  // Empty until touched, and then not sent: the server keeps what it has, even changed since this form was opened.
+  const [visibility, setVisibility] = useState<Visibility>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -123,7 +124,7 @@ function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }
                 <input
                   type="radio"
                   name="visibility"
-                  checked={visibility === value}
+                  checked={(visibility ?? entry?.visibility ?? 'members') === value}
                   onChange={() => setVisibility(value)}
                 />
                 {label}
