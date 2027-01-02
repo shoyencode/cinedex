@@ -313,8 +313,8 @@ test('The author sees on each of their reviews who can read it', async ({ page, 
   const [first, second] = await viewingsOf(server, author);
 
   async function says(item: ReturnType<typeof entries>, who: Who) {
-    const label = who === 'all' ? /tous les membres/i : /\bamis\b/i;
-    const not = who === 'all' ? /\bamis\b/i : /tous les membres/i;
+    const label = who === 'all' ? /tous les membres/i : /amis/i;
+    const not = who === 'all' ? /amis/i : /tous les membres/i;
     await expect(item).toContainText(label);
     await expect(item).not.toContainText(not);
   }
