@@ -33,7 +33,7 @@ function viewing(body: Record<string, unknown>, now: number, undated = false) {
   const review = typeof body.review === 'string' ? body.review.trim() : '';
   if (review.length > reviewLength) throw new Refused(400, 'review');
   const watchedOn = undated && body.watchedOn === '' ? null : watchedDate(body.watchedOn, now);
-  // Only sent when the author touches the choice: a form left open cannot undo a later one.
+  // Not sent by a form that shows an untouched « Tous les membres »: one left open cannot undo a later limit.
   const { visibility } = body;
   if (visibility !== undefined && visibility !== 'friends' && visibility !== 'members')
     throw new Refused(400, 'review');
