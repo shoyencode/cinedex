@@ -4,7 +4,7 @@ export type Role = 'owner' | 'member';
 export type Member = { id: string; name: string; role: Role };
 export type Passkey = { credentialId: string; publicKey: string; counter: number; transports: string };
 
-/** `memberId` names who the challenge adds a passkey to; null for sign-in and new accounts. */
+/** `memberId` names who the challenge adds a passkey to; null for new accounts. */
 export async function saveChallenge(
   db: D1Database,
   hash: string,
@@ -25,6 +25,21 @@ export async function takeChallenge(db: D1Database, hash: string, now: number, m
   const sql = `DELETE FROM challenges WHERE challenge_hash = ? AND expires_at > ? AND member_id IS ?
     RETURNING challenge_hash`;
   return (await db.prepare(sql).bind(hash, now, memberId).first()) !== null;
+}
+
+export function findSignInKey(db: D1Database) {
+  return db.prepare('SELECT key FROM sign_in_key').first<{ key: string }>();
+}
+
+/** False if this sign-in challenge was already used: of two requests at once, only one inserts it. */
+export async function spendChallenge(db: D1Database, hash: string, expiresAt: number, clearBefore: number) {
+  const results = await db.batch([
+    db.prepare('DELETE FROM used_challenges WHERE expires_at <= ?').bind(clearBefore),
+    db
+      .prepare('INSERT INTO used_challenges (challenge_hash, expires_at) VALUES (?, ?) ON CONFLICT DO NOTHING')
+      .bind(hash, expiresAt),
+  ]);
+  return results[1]?.meta.changes === 1;
 }
 
 // A test invitation has no `expires_at` that counts: a version of this code that does not know `test_until` refuses it.

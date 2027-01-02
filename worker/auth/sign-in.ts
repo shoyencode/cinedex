@@ -6,12 +6,12 @@ import {
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { findPasskey, saveCounter } from '../data/accounts';
-import { answeredChallenge, newChallenge } from './challenge';
+import { newSignInChallenge, signInChallenge, useSignInChallenge } from './challenge';
 import type { AuthEnv } from './env';
 import { Refused } from './refused';
 
 export async function signInOptions(env: AuthEnv, now: number) {
-  const challenge = isoBase64URL.toBuffer(await newChallenge(env.DB, now));
+  const challenge = await newSignInChallenge(env.DB, now);
   // No list of passkeys: the device offers its own, and nobody learns who is a member.
   return generateAuthenticationOptions({ rpID: env.RP_ID, userVerification: 'required', challenge });
 }
@@ -19,13 +19,13 @@ export async function signInOptions(env: AuthEnv, now: number) {
 /** Returns the id of the member whose passkey signed our challenge. */
 export async function signIn(env: AuthEnv, body: Record<string, unknown>, now: number) {
   const response = body.response as AuthenticationResponseJSON;
-  const challenge = await answeredChallenge(env.DB, response, now);
+  const challenge = await signInChallenge(env.DB, response, now);
   const passkey = typeof response.id === 'string' ? await findPasskey(env.DB, response.id) : null;
   if (!passkey) throw new Refused(400, 'passkey');
   // A counter that stays at 0 is accepted by the library: synced passkeys do not count.
   const result = await verifyAuthenticationResponse({
     response,
-    expectedChallenge: challenge,
+    expectedChallenge: challenge.challenge,
     expectedOrigin: env.ORIGINS.split(' '),
     expectedRPID: env.RP_ID,
     credential: {
@@ -36,6 +36,8 @@ export async function signIn(env: AuthEnv, body: Record<string, unknown>, now: n
     },
   }).catch(() => null);
   if (!result?.verified) throw new Refused(400, 'passkey');
+  // Recorded only now that the passkey has answered correctly.
+  await useSignInChallenge(env.DB, challenge, now);
   await saveCounter(env.DB, passkey.credentialId, result.authenticationInfo.newCounter);
   return passkey.memberId;
 }
