@@ -76,3 +76,29 @@ test('the averages come on top of the watchlist, count the ratings already there
   // One voice for the two ratings of Camille, and none for the test account.
   expect(rows('film_ratings')).toEqual([{ film_id: 1, raters: 2, average: 6.75 }]);
 });
+
+test('the mark of the reviews comes on top of a filled database and changes nothing else', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  const before = files.indexOf('0010_reviewed.sql');
+  expect(files.slice(before - 2, before)).toEqual(['0008_watchlist.sql', '0009_film_average.sql']);
+  for (const file of files.slice(0, before)) db.exec(readFileSync(new URL(file, folder), 'utf8'));
+  db.exec(`INSERT INTO members (id, display_name, role, created_at) VALUES
+      ('m', 'Camille', 'owner', 1), ('n', 'Sacha', 'member', 1);
+    INSERT INTO films (tmdb_id, title, vote_count, vote_average, fetched_at) VALUES
+      (1, 'Film', 60, 7.5, 1), (2, 'To see', 70, 6, 1);
+    INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, source, created_at) VALUES
+      ('a', 'm', 1, '2026-03-12', 7, 'app', 1), ('b', 'm', 1, NULL, 10, 'letterboxd', 1),
+      ('c', 'n', 1, NULL, NULL, 'app', 1);
+    INSERT INTO reviews VALUES ('a', 'Mine.', 1), ('c', 'Without a note.', 1);
+    INSERT INTO watchlist VALUES ('n', 2, 1)`);
+  const rows = (table: string) => db.prepare(`SELECT * FROM ${table}`).all();
+  const others = () => ['members', 'films', 'reviews', 'watchlist', 'film_ratings'].map(rows);
+  const entries = rows('diary_entries');
+  const kept = others();
+
+  db.exec(readFileSync(new URL('0010_reviewed.sql', folder), 'utf8'));
+
+  expect(others()).toEqual(kept);
+  expect(rows('diary_entries')).toEqual(entries.map((entry) => ({ ...entry, reviewed: entry.id === 'b' ? null : 1 })));
+});

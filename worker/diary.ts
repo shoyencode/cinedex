@@ -3,6 +3,7 @@ import { Refused } from './auth/refused';
 import { applies, formCategories } from './categories';
 import { categoriesOf, type Score, scoresOf, writeScore } from './data/categories';
 import { createEntry, deleteEntry, type Entry, entriesOf, findFilm, saveFilm, updateEntry } from './data/diary';
+import { cardViewings } from './data/reviews';
 import type { Env } from './env';
 import { filmLife, refreshFilms } from './films';
 import { filmFromTmdb, shown } from './tmdb';
@@ -121,7 +122,8 @@ export async function addViewing(env: Env, memberId: string, body: Record<string
   const genreIds = (await findFilm(env.DB, filmId))?.genreIds ?? null;
   const { note, writes } = await scored(env.DB, memberId, id, genreIds, sent, values.rating, body.handRating);
   await createEntry(env.DB, id, memberId, filmId, { ...values, ...note }, now, writes);
-  return { id };
+  const earns = note.rating !== null && !!values.review;
+  return { id, newCard: earns && (await cardViewings(env.DB, filmId, memberId)) === 1 };
 }
 
 export async function ownViewing(env: Env, memberId: string, entryId: string) {
@@ -155,7 +157,9 @@ export async function changeViewing(
     entry,
   );
   await updateEntry(env.DB, entryId, memberId, { ...values, ...note }, now, writes);
-  return {};
+  // Not new if this viewing, or another one of the film, had earned the card already.
+  const earns = note.rating !== null && !!values.review && (entry.rating === null || !entry.review);
+  return { newCard: earns && (await cardViewings(env.DB, entry.tmdbId, memberId)) === 1 };
 }
 
 export async function removeViewing(env: Env, memberId: string, entryId: string) {

@@ -578,7 +578,7 @@ main:focus {
   color: var(--muted);
 }
 
-/* The results of a search: each poster, with its title and year, leads to the form. */
+/* The results of a search: each poster, with its title and year, leads to the page of the film. */
 .films a {
   display: flex;
   flex-direction: column;
@@ -973,6 +973,165 @@ label.choice {
   accent-color: var(--accent);
 }
 
+/* The page of a film: blocks at the same distance, in cards of their own. */
+.film-page > div:last-child,
+.reviews,
+.facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+.film-page :is(h1, h2, p, ul) {
+  margin: 0;
+}
+
+.film-page h2 {
+  font-size: 1.75rem;
+}
+
+.film-page .cover {
+  min-height: calc(var(--round) + var(--margin));
+}
+
+.film-page .cover .poster {
+  width: 8.375rem;
+}
+
+.film-page [role="status"] {
+  text-align: center;
+}
+
+.film-page [role="status"]:empty {
+  position: absolute;
+}
+
+.film-page [role="alert"] button {
+  margin-top: var(--space);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--space) / 2);
+  padding: var(--space);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.film-page .won {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  text-align: left;
+}
+
+.won .poster {
+  flex: none;
+  width: 5.25rem;
+}
+
+.panel .film-title {
+  font-size: 1.75rem;
+}
+
+.won a,
+.by a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  font-weight: 600;
+}
+
+.by a {
+  color: var(--text);
+}
+
+.by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--space) * 0.625);
+}
+
+.reviews {
+  padding: 0;
+  list-style: none;
+}
+
+.reviews .review {
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+
+.reviews .action {
+  min-height: var(--target);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  align-items: center;
+  gap: var(--space);
+}
+
+.overall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space) * 0.625);
+  font-family: var(--title);
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.overall .stars {
+  --star: 1.125rem;
+}
+
+.members-average {
+  align-self: stretch;
+  padding-top: calc(var(--space) / 2);
+  border-top: 1px solid var(--line);
+}
+
+.film-page .rarity {
+  font-weight: 600;
+}
+
+.hint {
+  font-size: 0.8rem;
+}
+
+.action.main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.placeholder {
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+}
+
+.placeholder.tall-block {
+  height: 8.5rem;
+}
+
+.placeholder.line {
+  width: 60%;
+  height: 1.375rem;
+}
+
+.placeholder.button {
+  height: var(--button);
+  border-radius: var(--radius-pill);
+}
+
 /* The films to see: each poster, with its title, year and way off the list. */
 .to-see li {
   display: flex;
@@ -1224,11 +1383,58 @@ label.choice {
     font-size: 3.25rem;
   }
 
+  .film-page {
+    display: flex;
+    align-items: flex-start;
+    gap: 2.75rem;
+  }
+
+  .film-page > div:last-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Nothing to show beside the title. */
+  .film-page.failed {
+    display: block;
+  }
+
+  .film-page h1 {
+    font-size: 3.25rem;
+  }
+
+  .film-page .cover {
+    display: block;
+    flex-basis: 18.75rem;
+  }
+
+  .film-page .cover .poster {
+    width: 100%;
+  }
+
+  .film-page [role="status"] {
+    text-align: left;
+  }
+
+  .film-page .facts {
+    gap: 1.75rem;
+  }
+
+  .reviews {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+    align-items: start;
+  }
+
   .back-text {
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: var(--target);
+  }
+
+  .failed .back-text {
+    justify-content: flex-start;
   }
 }
 

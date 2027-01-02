@@ -1,27 +1,15 @@
 import type { Film } from '../api';
 import { Loading } from '../Loading';
 import { Poster } from '../Poster';
+import { Marks, type Rarity, rarityWord } from '../Rarity';
 import { useLoad } from '../useLoad';
 
-type Rarity = 'common' | 'uncommon' | 'rare' | 'very-rare' | null;
-
-/** Each rarity in words, and its number of filled marks out of four. */
-const rarities = {
-  common: { word: 'Commune', marks: 1 },
-  uncommon: { word: 'Peu commune', marks: 2 },
-  rare: { word: 'Rare', marks: 3 },
-  'very-rare': { word: 'Très rare', marks: 4 },
-};
-
 function RarityLine({ rarity }: { rarity: Rarity }) {
-  if (!rarity) return <p className="rarity muted">Rareté à venir</p>;
-  const { word, marks } = rarities[rarity];
+  if (!rarity) return <p className="rarity muted">{rarityWord(rarity)}</p>;
   return (
     <p className="rarity">
-      <span className="marks" aria-hidden="true">
-        {'◆'.repeat(marks) + '◇'.repeat(4 - marks)}
-      </span>
-      <span>{word}</span>
+      <Marks rarity={rarity} />
+      <span>{rarityWord(rarity)}</span>
     </p>
   );
 }

@@ -4,6 +4,15 @@ export function navigate(path: string) {
   dispatchEvent(new PopStateEvent('popstate'));
 }
 
+/** The screen whose link led to this one; nothing for an address that was opened directly. */
+export const cameFrom = (): string | undefined => history.state?.from;
+
+/** Leaves a form for the screen it was opened from, without staying in the way of "back". */
+export function returnTo(path: string) {
+  if (cameFrom() === path) history.back();
+  else navigate(path);
+}
+
 type Address = { pathname: string; hash: string };
 
 type Tab = EventTarget & {
@@ -37,7 +46,7 @@ export function followLinks(page: EventTarget, tab: Tab) {
     if (there.pathname === here.pathname && there.hash) return;
     click.preventDefault();
     // The screen already shown does not add a step to "back".
-    if (there.href !== here.href) tab.history.pushState(null, '', there.href);
+    if (there.href !== here.href) tab.history.pushState({ from: here.pathname }, '', there.href);
     tab.scrollTo(0, 0);
     tab.dispatchEvent(new Event('popstate'));
   };

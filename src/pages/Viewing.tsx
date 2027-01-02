@@ -2,12 +2,14 @@ import { type FormEvent, useState } from 'react';
 import { type Entry, type Film, post, type Score, sentence, sessionIsStale } from '../api';
 import { BackLink } from '../BackLink';
 import { Loading } from '../Loading';
-import { navigate } from '../navigate';
+import { cameFrom, returnTo } from '../navigate';
 import { Poster } from '../Poster';
 import { Average, StarRating } from '../StarRating';
 import { useLoad } from '../useLoad';
+import type { Saved } from './FilmPage';
 
-type FormProps = { film: Film; categories?: Score[]; entry?: Entry; onSessionChanged: () => void };
+type Props = { onSaved: (saved: Saved) => void; onSessionChanged: () => void };
+type FormProps = Props & { film: Film; categories?: Score[]; entry?: Entry };
 
 function today() {
   const now = new Date();
@@ -15,7 +17,7 @@ function today() {
 }
 
 /** Adds a viewing of a film to the diary, or changes one. */
-function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormProps) {
+function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }: FormProps) {
   const [watchedOn, setWatchedOn] = useState(entry ? (entry.watchedOn ?? '') : today());
   // The note of a viewing saved with scores is their average: the one set by hand was kept aside.
   const [rating, setRating] = useState((entry?.scores?.length ? entry.handRating : entry?.rating) ?? 0);
@@ -28,9 +30,12 @@ function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormPro
   // Rounded to the nearest half star, a tie upwards, as the server does.
   const average = given.length ? Math.round((given.reduce((sum, s) => sum + s, 0) * 2) / given.length) / 2 : null;
 
-  const back = entry
-    ? { href: '/diary', label: 'Retour à mon journal' }
-    : { href: '/search', label: 'Retour à la recherche' };
+  // A new viewing comes from the page of its film; one that is changed, from there or from the diary.
+  const filmPath = `/films/${film.id}`;
+  const back =
+    !entry || cameFrom() === filmPath
+      ? { href: filmPath, label: 'Retour au film' }
+      : { href: '/diary', label: 'Retour à mon journal' };
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -40,7 +45,7 @@ function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormPro
       const address = entry ? `/api/entries/${entry.id}` : '/api/entries';
       const from = location.pathname;
       const text = (value: number) => (value ? String(value) : '');
-      await post(address, {
+      const { newCard } = await post<{ newCard: boolean }>(address, {
         filmId: film.id,
         watchedOn,
         rating: average === null ? text(rating) : '',
@@ -50,7 +55,9 @@ function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormPro
         review,
       });
       // Not if the person has gone to another screen while it saved.
-      if (location.pathname === from) navigate('/diary');
+      if (location.pathname !== from) return;
+      onSaved({ filmId: film.id, newCard });
+      returnTo(back.href);
     } catch (failure) {
       if (sessionIsStale(failure)) onSessionChanged();
       else setError(sentence(failure));
@@ -115,16 +122,19 @@ function ViewingForm({ film, categories = [], entry, onSessionChanged }: FormPro
   );
 }
 
-export function AddViewing({ filmId, onSessionChanged }: { filmId: string; onSessionChanged: () => void }) {
-  const { data, error, load } = useLoad<{ film: Film; categories: Score[] }>(`/api/films/${filmId}`, onSessionChanged);
+export function AddViewing({ filmId, ...props }: Props & { filmId: string }) {
+  const { data, error, load } = useLoad<{ film: Film; categories: Score[] }>(
+    `/api/films/${filmId}`,
+    props.onSessionChanged,
+  );
   if (!data) return <Loading error={error} retry={load} />;
-  return <ViewingForm film={data.film} categories={data.categories} onSessionChanged={onSessionChanged} />;
+  return <ViewingForm film={data.film} categories={data.categories} {...props} />;
 }
 
-export function ChangeViewing({ entryId, onSessionChanged }: { entryId: string; onSessionChanged: () => void }) {
+export function ChangeViewing({ entryId, ...props }: Props & { entryId: string }) {
   const address = `/api/entries/${entryId}`;
-  const { data, error, load } = useLoad<{ entry: Entry; categories: Score[] }>(address, onSessionChanged);
+  const { data, error, load } = useLoad<{ entry: Entry; categories: Score[] }>(address, props.onSessionChanged);
   if (!data) return <Loading error={error} retry={load} />;
   const { entry, categories } = data;
-  return <ViewingForm film={entry.film} entry={entry} categories={categories} onSessionChanged={onSessionChanged} />;
+  return <ViewingForm film={entry.film} entry={entry} categories={categories} {...props} />;
 }

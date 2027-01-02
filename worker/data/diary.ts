@@ -37,7 +37,8 @@ export function findEntry(db: D1Database, id: string) {
 
 export function findFilm(db: D1Database, tmdbId: number) {
   const sql = `SELECT tmdb_id AS tmdbId, title, release_date AS releaseDate, poster_path AS posterPath,
-    fetched_at AS fetchedAt, genre_ids AS genreIds FROM films WHERE tmdb_id = ?`;
+    fetched_at AS fetchedAt, genre_ids AS genreIds, vote_count AS voteCount, vote_average AS voteAverage
+    FROM films WHERE tmdb_id = ?`;
   return db.prepare(sql).bind(tmdbId).first<{
     tmdbId: number;
     title: string | null;
@@ -45,6 +46,8 @@ export function findFilm(db: D1Database, tmdbId: number) {
     posterPath: string | null;
     fetchedAt: number;
     genreIds: string | null;
+    voteCount: number | null;
+    voteAverage: number | null;
   }>();
 }
 

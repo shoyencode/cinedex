@@ -1,5 +1,5 @@
 // What members see of each other: an id and a display name. A test account sees only itself, and nobody sees it.
-const visible = `(id = ?1 OR (test_until IS NULL AND EXISTS
+export const visible = `(id = ?1 OR (test_until IS NULL AND EXISTS
   (SELECT 1 FROM members viewer WHERE viewer.id = ?1 AND viewer.test_until IS NULL)))`;
 type Profile = { id: string; name: string };
 

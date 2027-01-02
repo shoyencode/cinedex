@@ -203,7 +203,7 @@ export function Search({
   );
 }
 
-/** Posters that each lead to the form that adds the film to the diary. */
+/** Posters that each lead to the page of the film. */
 function Films({ label, films, heading: Heading }: { label: string; films: Film[]; heading: 'h2' | 'h3' }) {
   return (
     <ul className="films" aria-label={label}>
@@ -212,8 +212,7 @@ function Films({ label, films, heading: Heading }: { label: string; films: Film[
           <a href={`/films/${film.id}`}>
             <Poster address={film.poster} />
             <Heading className="film-title">{film.title}</Heading>{' '}
-            <span className="muted">{film.year ?? 'Année inconnue'}</span>{' '}
-            <span className="sr">Ajouter au journal</span>
+            <span className="muted">{film.year ?? 'Année inconnue'}</span> <span className="sr">Voir le film</span>
           </a>
         </li>
       ))}

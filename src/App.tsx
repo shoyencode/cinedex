@@ -9,6 +9,7 @@ import { Categories } from './pages/Categories';
 import { Data } from './pages/Data';
 import { Devices } from './pages/Devices';
 import { Diary } from './pages/Diary';
+import { FilmPage, type Saved } from './pages/FilmPage';
 import { Import } from './pages/Import';
 import { Members, Profile } from './pages/Members';
 import { Privacy } from './pages/Privacy';
@@ -34,7 +35,8 @@ const titles: Record<string, string> = {
   privacy: 'Confidentialité',
   account: 'Mon compte',
   watchlist: 'Films à voir',
-  films: 'Ajouter au journal',
+  films: 'Film',
+  review: 'Ajouter au journal',
   entries: 'Modifier un visionnage',
 };
 
@@ -81,7 +83,7 @@ export function App() {
 
   const registering = ['/join', '/setup', '/recover'].includes(path);
   // Every unknown address is the diary of a member, or the sign-in page of a visitor.
-  const filmId = path.match(/^\/films\/(\d+)$/)?.[1];
+  const [, filmId, reviewing] = path.match(/^\/films\/(\d+)(\/review)?$/) ?? [];
   const entryId = path.match(/^\/entries\/([\w-]+)$/)?.[1];
   const memberId = path.match(/^\/members\/([\w-]+)$/)?.[1];
   const known =
@@ -111,18 +113,21 @@ export function App() {
   }, [member, registering, path, known, address.hash]);
 
   // A new screen without a new page: say its name, and start reading and tabbing from its top.
-  const title = member && !registering ? (titles[path.split('/')[1] ?? ''] ?? '') : '';
+  const title = member && !registering ? (titles[reviewing ? 'review' : (path.split('/')[1] ?? '')] ?? '') : '';
   useEffect(() => {
     document.title = memberId ? 'Profil · cinedex' : title ? `${title} · cinedex` : 'cinedex';
   }, [title, memberId]);
   const shown = useRef(path);
   const lastSearch = useRef<LastSearch>(null);
+  const saved = useRef<Saved>(null);
   useEffect(() => {
     if (shown.current === path) return;
     shown.current = path;
     document.querySelector('main')?.focus({ preventScroll: true });
-    // The results are kept for the way back from a film, and nowhere else.
-    if (path !== '/search' && !path.startsWith('/films/')) lastSearch.current = null;
+    // The results are kept for the way back from a film, through its form or the profile of an author, and nowhere else.
+    if (!/^\/(search$|films\/|entries\/|members\/)/.test(path)) lastSearch.current = null;
+    // The screen that follows a form has read it by now.
+    saved.current = null;
     // The page stays: ask again who is signed in, which another tab may have changed. Any other failure is left to
     // the screen, so that a form being filled in is not lost.
     get<Member>('/api/me').then(
@@ -138,6 +143,10 @@ export function App() {
       },
     );
   }, [path]);
+
+  const onSaved = useCallback((now: Saved) => {
+    saved.current = now;
+  }, []);
 
   function screen() {
     if (failed) {
@@ -195,8 +204,9 @@ export function App() {
         {path === '/import' && <Import onSessionChanged={load} />}
         {path === '/members' && <Members onSessionChanged={load} />}
         {memberId && <Profile key={path} memberId={memberId} onSessionChanged={load} />}
-        {filmId && <AddViewing key={path} filmId={filmId} onSessionChanged={load} />}
-        {entryId && <ChangeViewing key={path} entryId={entryId} onSessionChanged={load} />}
+        {filmId && !reviewing && <FilmPage key={path} filmId={filmId} saved={saved} onSessionChanged={load} />}
+        {filmId && reviewing && <AddViewing key={path} filmId={filmId} onSaved={onSaved} onSessionChanged={load} />}
+        {entryId && <ChangeViewing key={path} entryId={entryId} onSaved={onSaved} onSessionChanged={load} />}
         {path === '/diary' && recovered !== undefined && (
           <OldPasskeys keep={recovered} onDone={() => setRecovered('')} onSessionChanged={load} />
         )}
