@@ -1,1 +1,15 @@
-[]
+[
+  "A review of another member shows its hearts, on their profile and on the page of the film",
+  "A member gives one heart at most to a review, even with two quick presses or two open tabs",
+  "The author sees the hearts of their reviews and cannot give themselves one",
+  "A heart on a review that the member may not read is refused as if the review did not exist",
+  "Changing the text of a review or who can read it keeps its hearts",
+  "A viewing without a review has no heart, and emptying or deleting one removes its hearts",
+  "Deleting an account removes the hearts on its reviews and those it gave",
+  "The data export lists the hearts given and the number received by each review, and no other member",
+  "The number of hearts shows, and the names of those who gave them do not",
+  "A visitor and a test account give no heart to the review of another member",
+  "The heart button works with a keyboard",
+  "A heart that cannot be saved goes back to how it was, and the screen says so",
+  "The privacy page names the hearts on reviews and says who sees them"
+]
