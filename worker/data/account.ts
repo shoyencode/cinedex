@@ -9,7 +9,7 @@ export async function memberRows(db: D1Database, memberId: string) {
         .bind(...values)
         .all<T>()
     ).results;
-  const [profile, passkeys, sessions, links, diary, categories, scores, watchlist] = await Promise.all([
+  const [profile, passkeys, sessions, links, diary, categories, scores, watchlist, friends] = await Promise.all([
     all<{ id: string; name: string; role: string; createdAt: number }>(
       'SELECT id, display_name AS name, role, created_at AS createdAt FROM members WHERE id = ?',
       memberId,
@@ -64,8 +64,14 @@ export async function memberRows(db: D1Database, memberId: string) {
        FROM watchlist w JOIN films f ON f.tmdb_id = w.film_id WHERE w.member_id = ? ORDER BY w.created_at, w.rowid`,
       memberId,
     ),
+    all<{ name: string; askedByYou: number; askedAt: number; acceptedAt: number | null }>(
+      `SELECT m.display_name AS name, f.asked_by = ?1 AS askedByYou, f.created_at AS askedAt, f.accepted_at AS acceptedAt
+       FROM friendships f JOIN members m ON m.id = CASE f.low_id WHEN ?1 THEN f.high_id ELSE f.low_id END
+       WHERE f.low_id = ?1 OR f.high_id = ?1 ORDER BY f.created_at, m.display_name`,
+      memberId,
+    ),
   ]);
-  return { profile: profile[0], passkeys, sessions, links, diary, categories, scores, watchlist };
+  return { profile: profile[0], passkeys, sessions, links, diary, categories, scores, watchlist, friends };
 }
 
 /**

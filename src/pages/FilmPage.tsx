@@ -11,7 +11,7 @@ import { useLoad } from '../useLoad';
 export type Saved = { filmId: number; newCard: boolean };
 
 type OwnReview = { id: string; rating: number | null; text: string };
-type Review = OwnReview & { authorId: string; author: string };
+type Review = OwnReview & { authorId: string; author: string; friend: boolean };
 type Reviews = { reviews: Review[]; more: boolean };
 type Page = Reviews & {
   film: Film;
@@ -213,7 +213,8 @@ function Others({ filmId, first, onSessionChanged }: { filmId: number; first: Re
             {...(added > 0 && index === added && { ref: firstAdded, tabIndex: -1 })}
           >
             <p className="by">
-              <a href={`/members/${review.authorId}`}>{review.author}</a> <Note rating={review.rating} />
+              <a href={`/members/${review.authorId}`}>{review.author}</a>{' '}
+              {review.friend && <span className="tag">Ami</span>} <Note rating={review.rating} />
             </p>
             <p className="review">{review.text}</p>
           </li>
