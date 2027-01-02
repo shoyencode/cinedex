@@ -81,8 +81,8 @@ export function Register({ setup, onSignedIn }: { setup: boolean; onSignedIn: ()
         </div>
       )}
       <p className="muted">
-        Les autres membres verront votre nom, les films de votre journal, vos notes et vos critiques. Les personnes qui
-        ne sont pas membres ne voient rien.
+        Les autres membres verront votre nom, les films de votre journal, vos notes et vos critiques, sauf celles que
+        vous réservez à vos amis. Les personnes qui ne sont pas membres ne voient rien.
       </p>
       <p className="muted">
         Pas de mot de passe : votre téléphone ou votre ordinateur crée une clé d'accès, protégée par son verrouillage.

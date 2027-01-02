@@ -16,6 +16,14 @@ const readers = [
   ['friends', 'Mes amis'],
 ] as const;
 
+/**
+ * The choice to send. Untouched, « Tous les membres » is left out, so that a form left open cannot undo a later limit.
+ * « Mes amis » is always sent when the form shows it: the other save may have removed the review that was kept.
+ */
+export function sentVisibility(touched?: Visibility, loaded?: Visibility) {
+  return touched ?? (loaded === 'friends' ? 'friends' : undefined);
+}
+
 function today() {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
@@ -28,7 +36,7 @@ function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }
   const [rating, setRating] = useState((entry?.scores?.length ? entry.handRating : entry?.rating) ?? 0);
   const [scores, setScores] = useState(() => Object.fromEntries(categories.map((c) => [c.id, c.score ?? 0])));
   const [review, setReview] = useState(entry?.review ?? '');
-  // Empty until touched, and then not sent: the server keeps what it has, even changed since this form was opened.
+  // Empty until touched.
   const [visibility, setVisibility] = useState<Visibility>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -60,7 +68,7 @@ function ViewingForm({ film, categories = [], entry, onSaved, onSessionChanged }
         handRating: text(rating),
         scores: Object.fromEntries(Object.entries(scores).map(([id, score]) => [id, text(score)])),
         review,
-        visibility,
+        visibility: sentVisibility(visibility, entry?.visibility),
       });
       // Not if the person has gone to another screen while it saved.
       if (location.pathname !== from) return;

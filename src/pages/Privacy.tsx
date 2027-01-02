@@ -7,8 +7,8 @@ export function Privacy() {
       <p>
         Votre nom affiché, la partie publique de vos clés d'accès, vos visionnages, vos notes, vos catégories de
         notation, vos critiques, les cœurs que vous donnez à celles des autres, votre liste à voir, vos amis et les
-        demandes d'ami envoyées ou reçues. Un cookie vous garde connecté. Ni adresse e-mail, ni vrai nom, ni date de
-        naissance, ni adresse IP, ni mesure d'audience.
+        demandes d'ami envoyées ou reçues, et les films dont vous avez réservé une critique à vos amis. Un cookie vous
+        garde connecté. Ni adresse e-mail, ni vrai nom, ni date de naissance, ni adresse IP, ni mesure d'audience.
       </p>
       <h2>Qui le voit</h2>
       <p>
@@ -32,9 +32,12 @@ export function Privacy() {
       </p>
       <h2>Après une suppression</h2>
       <p>
-        Le compte et le journal sont supprimés aussitôt. Les sauvegardes de la base de données gardent encore les
-        données supprimées pendant 7 jours, puis elles disparaissent. Les fiches des films restent : elles ne disent
-        rien de vous.
+        Le compte et le journal sont supprimés aussitôt. Si vous avez réservé à vos amis la critique d'un film, cinedex
+        retient ce film, même après la suppression de la critique ou du visionnage : les critiques de ce film importées
+        ensuite restent réservées à vos amis. Cette information disparaît avec votre compte, ou quand vous faites passer
+        une critique de ce film de « Mes amis » à « Tous les membres » et qu'aucune autre n'y est réservée à vos amis.
+        Les sauvegardes de la base de données gardent encore les données supprimées pendant 7 jours, puis elles
+        disparaissent. Les fiches des films restent : elles ne disent rien de vous.
       </p>
     </>
   );
