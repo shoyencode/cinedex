@@ -8,7 +8,7 @@ import type { Env } from './env';
 export async function profile(env: Env, memberId: string, viewer: string, now: number) {
   const member = await findMember(env.DB, memberId, viewer);
   if (!member) throw new Refused(404, 'member-unknown');
-  return { name: member.name, entries: await diaryOf(env, memberId, now) };
+  return { name: member.name, entries: await diaryOf(env, memberId, viewer, now) };
 }
 
 export async function members(env: Env, viewer: string) {

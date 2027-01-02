@@ -1,4 +1,5 @@
 // Everything about one member, for their export and their deletion. No hash of a token or of a code is read.
+import { bothReviews, reviewDate, reviewText, reviewVisibility, type Visibility } from './reviews';
 
 /** Times are in milliseconds since 1970, ratings in half-stars. */
 export async function memberRows(db: D1Database, memberId: string) {
@@ -41,11 +42,13 @@ export async function memberRows(db: D1Database, memberId: string) {
       source: string;
       createdAt: number;
       review: string | null;
+      reviewVisibility: Visibility | null;
       reviewUpdatedAt: number | null;
     }>(
       `SELECT e.id AS entryId, f.tmdb_id AS filmId, f.title, f.release_date AS releaseDate, e.watched_on AS watchedOn, e.rating,
-       e.hand_rating AS handRating, e.source, e.created_at AS createdAt, r.body AS review, r.updated_at AS reviewUpdatedAt
-       FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN reviews r ON r.entry_id = e.id
+       e.hand_rating AS handRating, e.source, e.created_at AS createdAt, ${reviewText} AS review,
+       ${reviewVisibility} AS reviewVisibility, ${reviewDate} AS reviewUpdatedAt
+       FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id ${bothReviews}
        WHERE e.member_id = ? ORDER BY e.watched_on, e.created_at`,
       memberId,
     ),

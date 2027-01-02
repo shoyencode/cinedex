@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { type Film, get, sentence, sessionIsStale } from '../api';
+import { type Film, get, readBy, sentence, sessionIsStale, type Visibility } from '../api';
 import { BackLink } from '../BackLink';
 import { Loading } from '../Loading';
 import { Poster } from '../Poster';
@@ -10,8 +10,8 @@ import { useLoad } from '../useLoad';
 /** What a form has just saved, held by the application until the next screen has read it. */
 export type Saved = { filmId: number; newCard: boolean };
 
-type OwnReview = { id: string; rating: number | null; text: string };
-type Review = OwnReview & { authorId: string; author: string; friend: boolean };
+type OwnReview = { id: string; rating: number | null; text: string; visibility: Visibility };
+type Review = Omit<OwnReview, 'visibility'> & { authorId: string; author: string; friend: boolean };
 type Reviews = { reviews: Review[]; more: boolean };
 type Page = Reviews & {
   film: Film;
@@ -102,6 +102,7 @@ function Loaded({ page, onSessionChanged }: { page: Page; onSessionChanged: () =
               <li key={review.id} className="panel">
                 <Note rating={review.rating} />
                 <p className="review">{review.text}</p>
+                <p className="muted">{readBy(review.visibility)}</p>
                 <a className="action" href={`/entries/${review.id}`}>
                   Modifier
                 </a>

@@ -1,10 +1,20 @@
 // Films, diary entries and reviews. Every value is bound, never written into the SQL.
 import type { TmdbFilm } from '../tmdb';
+import { bothReviews, hasReview, readable, reviewText, reviewVisibility, type Visibility } from './reviews';
 
 /** `handRating` keeps the note set by hand while category scores replace it in `rating`. */
-export type Viewing = { watchedOn: string | null; rating: number | null; handRating: number | null; review: string };
+export type Viewing = {
+  watchedOn: string | null;
+  rating: number | null;
+  handRating: number | null;
+  review: string;
+  visibility: Visibility;
+};
 
-/** A viewing with its film and review. `rating` is in half-stars. */
+/**
+ * A viewing with its film and review. `rating` is in half-stars. The review is empty when whoever looks may not read
+ * it, and `visibility` is only there for its author.
+ */
 export type Entry = {
   id: string;
   memberId: string;
@@ -18,21 +28,23 @@ export type Entry = {
   rating: number | null;
   handRating: number | null;
   review: string | null;
+  visibility: Visibility | null;
 };
 
 const select = `SELECT e.id, e.member_id AS memberId, f.tmdb_id AS tmdbId, f.title, f.release_date AS releaseDate,
     f.poster_path AS posterPath, f.fetched_at AS fetchedAt, f.genre_ids AS genreIds, e.watched_on AS watchedOn, e.rating,
-    e.hand_rating AS handRating, r.body AS review
-  FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN reviews r ON r.entry_id = e.id`;
+    e.hand_rating AS handRating, CASE WHEN ${readable} THEN ${reviewText} END AS review,
+    CASE WHEN e.member_id = ?1 THEN ${reviewVisibility} END AS visibility
+  FROM diary_entries e JOIN films f ON f.tmdb_id = e.film_id ${bothReviews}`;
 
-/** The latest viewing first; those without a date last. */
-export async function entriesOf(db: D1Database, memberId: string) {
-  const sql = `${select} WHERE e.member_id = ? ORDER BY e.watched_on DESC NULLS LAST, e.created_at DESC, e.id`;
-  return (await db.prepare(sql).bind(memberId).all<Entry>()).results;
+/** The viewings of a member as `viewer` may read them, the latest first; those without a date last. */
+export async function entriesOf(db: D1Database, memberId: string, viewer: string) {
+  const sql = `${select} WHERE e.member_id = ?2 ORDER BY e.watched_on DESC NULLS LAST, e.created_at DESC, e.id`;
+  return (await db.prepare(sql).bind(viewer, memberId).all<Entry>()).results;
 }
 
-export function findEntry(db: D1Database, id: string) {
-  return db.prepare(`${select} WHERE e.id = ?`).bind(id).first<Entry>();
+export function findEntry(db: D1Database, id: string, viewer: string) {
+  return db.prepare(`${select} WHERE e.id = ?2`).bind(viewer, id).first<Entry>();
 }
 
 export function findFilm(db: D1Database, tmdbId: number) {
@@ -115,20 +127,25 @@ export async function reviewedFilms(db: D1Database, memberId: string) {
   const sql = `SELECT f.tmdb_id AS tmdbId, f.title, f.release_date AS releaseDate, f.poster_path AS posterPath,
     f.vote_count AS voteCount, f.vote_average AS voteAverage, COALESCE(o.raters, 0) AS raters,
     o.average AS ratersAverage
-    FROM diary_entries e JOIN reviews r ON r.entry_id = e.id
+    FROM diary_entries e ${bothReviews}
     JOIN films f ON f.tmdb_id = e.film_id LEFT JOIN film_ratings o ON o.film_id = e.film_id
-    WHERE e.member_id = ? AND e.rating IS NOT NULL
+    WHERE e.member_id = ? AND e.rating IS NOT NULL AND ${hasReview}
     GROUP BY f.tmdb_id ORDER BY MAX(e.watched_on) DESC NULLS LAST, MAX(e.created_at) DESC`;
   return (await db.prepare(sql).bind(memberId).all<ReviewedFilm>()).results;
 }
 
-function writeReview(db: D1Database, entryId: string, memberId: string, body: string, now: number) {
+/** Puts the review in the place of its visibility and takes it from the other: one batch, never both, never neither. */
+function writeReview(db: D1Database, entryId: string, memberId: string, viewing: Viewing, now: number) {
+  const { review, visibility } = viewing;
   const own = 'SELECT id FROM diary_entries WHERE id = ? AND member_id = ?';
-  if (!body) return db.prepare(`DELETE FROM reviews WHERE entry_id IN (${own})`).bind(entryId, memberId);
-  const sql = `INSERT INTO reviews (entry_id, body, updated_at) SELECT id, ?, ? FROM diary_entries
+  const remove = (table: string) =>
+    db.prepare(`DELETE FROM ${table} WHERE entry_id IN (${own})`).bind(entryId, memberId);
+  if (!review) return [remove('reviews'), remove('friend_reviews')];
+  const [table, other] = visibility === 'friends' ? ['friend_reviews', 'reviews'] : ['reviews', 'friend_reviews'];
+  const sql = `INSERT INTO ${table} (entry_id, body, updated_at) SELECT id, ?, ? FROM diary_entries
     WHERE id = ? AND member_id = ?
     ON CONFLICT (entry_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`;
-  return db.prepare(sql).bind(body, now, entryId, memberId);
+  return [remove(other as string), db.prepare(sql).bind(review, now, entryId, memberId)];
 }
 
 export async function createEntry(
@@ -140,12 +157,12 @@ export async function createEntry(
   now: number,
   scores: D1PreparedStatement[] = [],
 ) {
-  const { watchedOn, rating, handRating, review } = viewing;
+  const { watchedOn, rating, handRating } = viewing;
   const sql = `INSERT INTO diary_entries (id, member_id, film_id, watched_on, rating, hand_rating, source, created_at)
     VALUES (?, ?, ?, ?, ?, ?, 'app', ?)`;
   await db.batch([
     db.prepare(sql).bind(id, memberId, filmId, watchedOn, rating, handRating, now),
-    writeReview(db, id, memberId, review, now),
+    ...writeReview(db, id, memberId, viewing, now),
     ...scores,
   ]);
 }
@@ -159,10 +176,10 @@ export async function updateEntry(
   now: number,
   scores: D1PreparedStatement[] = [],
 ) {
-  const { watchedOn, rating, handRating, review } = viewing;
+  const { watchedOn, rating, handRating } = viewing;
   const sql = 'UPDATE diary_entries SET watched_on = ?, rating = ?, hand_rating = ? WHERE id = ? AND member_id = ?';
   const entry = db.prepare(sql).bind(watchedOn, rating, handRating, id, memberId);
-  await db.batch([entry, writeReview(db, id, memberId, review, now), ...scores]);
+  await db.batch([entry, ...writeReview(db, id, memberId, viewing, now), ...scores]);
 }
 
 export async function deleteEntry(db: D1Database, id: string, memberId: string) {

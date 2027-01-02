@@ -3,7 +3,7 @@ import { Refused } from './auth/refused';
 import { applies, formCategories } from './categories';
 import { categoriesOf, type Score, scoresOf, writeScore } from './data/categories';
 import { createEntry, deleteEntry, type Entry, entriesOf, findFilm, saveFilm, updateEntry } from './data/diary';
-import { cardViewings } from './data/reviews';
+import { cardViewings, type Visibility } from './data/reviews';
 import type { Env } from './env';
 import { filmLife, refreshFilms } from './films';
 import { filmFromTmdb, shown } from './tmdb';
@@ -28,12 +28,17 @@ export function halfStars(value: unknown) {
   return halves;
 }
 
-/** `undated`: the viewing changed has no date, and may stay so. */
-function viewing(body: Record<string, unknown>, now: number, undated = false) {
+/**
+ * `undated`: the viewing changed has no date, and may stay so. `kept`: who reads the review now, which stays when the
+ * request does not say, as one from a page opened before this choice.
+ */
+function viewing(body: Record<string, unknown>, now: number, undated = false, kept: Visibility = 'members') {
   const review = typeof body.review === 'string' ? body.review.trim() : '';
   if (review.length > reviewLength) throw new Refused(400, 'review');
   const watchedOn = undated && body.watchedOn === '' ? null : watchedDate(body.watchedOn, now);
-  return { watchedOn, rating: halfStars(body.rating), review };
+  const visibility = body.visibility ?? kept;
+  if (visibility !== 'friends' && visibility !== 'members') throw new Refused(400, 'review');
+  return { watchedOn, rating: halfStars(body.rating), review, visibility: visibility as Visibility };
 }
 
 /** The scores a request sets, in half-stars; null removes one. */
@@ -89,6 +94,7 @@ function toShown(entry: Entry, scores: Score[]) {
     watchedOn: entry.watchedOn,
     rating: entry.rating === null ? null : entry.rating / 2,
     review: entry.review ?? '',
+    ...(entry.visibility && { visibility: entry.visibility }),
     scores: scores
       .filter((score) => score.entryId === entry.id)
       .map(({ categoryId, name, score, deletedAt }) => ({
@@ -101,12 +107,12 @@ function toShown(entry: Entry, scores: Score[]) {
 }
 
 /** The viewings of a member, after fetching again those of their films that are too old. */
-export async function diaryOf(env: Env, memberId: string, now: number) {
-  let entries = await entriesOf(env.DB, memberId);
+export async function diaryOf(env: Env, memberId: string, viewer: string, now: number) {
+  let entries = await entriesOf(env.DB, memberId, viewer);
   const stale = entries.filter((entry) => entry.fetchedAt < now - filmLife).map((entry) => entry.tmdbId);
   if (stale.length) {
     await refreshFilms(env, stale, now);
-    entries = await entriesOf(env.DB, memberId);
+    entries = await entriesOf(env.DB, memberId, viewer);
   }
   const scores = await scoresOf(env.DB, memberId);
   return entries.map((entry) => toShown(entry, scores));
@@ -143,7 +149,7 @@ export async function changeViewing(
   now: number,
 ) {
   const entry = await requireOwnEntry(env.DB, entryId, memberId);
-  const values = viewing(body, now, entry.watchedOn === null);
+  const values = viewing(body, now, entry.watchedOn === null, entry.visibility ?? 'members');
   const sent = sentScores(body);
   const { genreIds } = entry;
   const { note, writes } = await scored(
