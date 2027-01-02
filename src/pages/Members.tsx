@@ -39,7 +39,7 @@ export function Members({ member, onSessionChanged }: ListProps & { member: Memb
   return (
     <>
       <h1>Membres</h1>
-      {!data && <Loading error={error} retry={load} />}
+      {(!data || error) && <Loading error={error} retry={load} />}
       {!data && !error && (
         <div className="member-placeholders" aria-hidden="true">
           <div className="placeholder" />
