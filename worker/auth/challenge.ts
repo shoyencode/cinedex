@@ -78,7 +78,7 @@ export async function signInChallenge(
 }
 
 /** Records a challenge that was answered correctly, and refuses it if it already was. */
-export async function useSignInChallenge(
+export async function spendSignInChallenge(
   db: D1Database,
   { challenge, expiresAt }: { challenge: string; expiresAt: number },
   now: number,

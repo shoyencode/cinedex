@@ -6,7 +6,7 @@ import {
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { findPasskey, saveCounter } from '../data/accounts';
-import { newSignInChallenge, signInChallenge, useSignInChallenge } from './challenge';
+import { newSignInChallenge, signInChallenge, spendSignInChallenge } from './challenge';
 import type { AuthEnv } from './env';
 import { Refused } from './refused';
 
@@ -37,7 +37,7 @@ export async function signIn(env: AuthEnv, body: Record<string, unknown>, now: n
   }).catch(() => null);
   if (!result?.verified) throw new Refused(400, 'passkey');
   // Recorded only now that the passkey has answered correctly.
-  await useSignInChallenge(env.DB, challenge, now);
+  await spendSignInChallenge(env.DB, challenge, now);
   await saveCounter(env.DB, passkey.credentialId, result.authenticationInfo.newCounter);
   return passkey.memberId;
 }
